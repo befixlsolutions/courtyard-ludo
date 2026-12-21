@@ -1,0 +1,12 @@
+# Unity text assets
+*.cs text eol=lf diff=csharp
+*.unity text eol=lf
+*.prefab text eol=lf
+*.meta text eol=lf
+*.asset text eol=lf
+# Art, models, fonts and sounds are plain binary files.
+*.png binary
+*.fbx binary
+*.glb binary
+*.wav binary
+*.ttf binary

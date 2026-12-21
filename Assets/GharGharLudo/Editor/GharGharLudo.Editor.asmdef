@@ -1,0 +1,19 @@
+{
+    "name": "GharGharLudo.Editor",
+    "rootNamespace": "GharGharLudo.EditorTools",
+    "references": [
+        "GharGharLudo.Core",
+        "GharGharLudo.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
