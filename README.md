@@ -5,7 +5,7 @@
 An original Ludo game for Android, built in Unity. Two board styles share one rules engine:
 
 - **2D classic:** a flat, readable board with glyph-marked pieces.
-- **3D family:** a wooden tabletop board with a real die, where the four pieces are family figures: Dadaji with his lathi, Papa, Mummy and the Little One crawling on hands and knees. The figures are toy-like stand-ins built from simple shapes until the real character models arrive (Phase 4).
+- **3D family:** played sideways in a place (Haveli Garden: a stone plaza between four family havelis), or on a table, with a real die, where the four pieces are family figures: Dadaji with his lathi, Papa, Mummy and the Little One crawling on hands and knees. The figures are toy-like stand-ins built from simple shapes until the real character models arrive (Phase 4).
 
 The look is a warm, festive Indian home: a maroon jaali wall, teak and brass, marigold garlands, diyas and rangoli. The painted pieces (buttons, cards, the board, pieces, dice, portraits, effects) are PNGs in `Assets/GharGharLudo/Resources/CourtyardArt`, drawn in code by the scripts in `ludo-game/tools` next to this project and loaded by `Art.cs`. If any piece is missing, the game falls back to the shapes it draws itself. Text uses Baloo 2 (SIL Open Font License, `CourtyardArt/fonts/OFL.txt`). Sounds are still synthesised in code.
 
@@ -15,13 +15,14 @@ Screens: Home, match setup (with 2D/3D board tiles and house-rule switches), rul
 
 | Phase | What | State |
 |---|---|---|
-| 1 | Shared rules engine, house rules, computer players, save/resume, tests | Done, 34/34 core tests pass |
+| 1 | Shared rules engine, house rules, computer players, save/resume, tests | Done, 40/40 core tests pass |
 | 2 | Playable 2D mode: board, dice, vs computer, pass and play, 2-4 players, lobby, rules card, pause, results, settings | Code complete; type-checked against API stand-ins; **not yet run in Unity** |
 | 3 | 3D board, dice and camera with stand-in figures | Code complete; type-checked; **not yet run in Unity** |
 | 4 | Real family characters | Dadaji is in, rigged (`dadaji.fbx`: idle, walk, and a confused head-scratch for being captured; no cheer clip yet). Papa and Mummy are made in Tripo and wait for rig and export; Little One still a stand-in |
 | 5 | Reactions and sounds with a Full/Short/Off setting | Code complete; type-checked; **not yet run in Unity** |
 | 6 | Courtyard Ludo look: painted art, new menus, Our Family and Dice screens, themed 2D and 3D dice, family moments | Code complete; type-checked; **not yet run in Unity** |
 | 7 | Goti cut sequence, physics dice roll, five 3D board themes | Rules parts tested (7 new tests); views type-checked; **not yet run in Unity** |
+| 8 | Places: Haveli Garden built and baked, 3D played sideways, wins open new places | Unlock rules and the baked board's alignment tested (6 new tests); views type-checked; **not yet run in Unity** |
 
 ## Goti cut (capture)
 
@@ -50,9 +51,54 @@ top, which leaves the motion untouched. The tray shows it through a small 3D sta
 die into the roller's yard, with a shake in the hand first, a clack on every bounce and the painted face popping in at rest.
 Reduced motion keeps the old quick flat roll.
 
-## 3D board themes
+## Places (3D)
 
-Courtyard Day, Diwali Night, Royal Palace, Monsoon Garden and Living Room, picked on the setup screen (`GameSettings.BoardTheme`).
+The 3D board is played in a place, picked on the setup screen. Each place has a settings file in
+`Resources/CourtyardArt/places` (`index.txt` sets the order); the unlock rules are in `Core/Places` and are tested.
+
+| Place | Opens | Look today |
+| --- | --- | --- |
+| Haveli Garden | free | Built: a stone plaza between four domed havelis in the team colours, in a garden |
+| Home Table | free | The old Living Room table |
+| Monsoon Village | 3 wins | The old Monsoon table, until its place is built |
+| Desert Fort | 7 wins | Not built: shows "arrives in an update" once unlocked |
+| Backwater Houseboat | 12 wins | Not built |
+| Himalayan Village | 18 wins | Not built |
+| Charbagh Palace Garden | 25 wins | The old Royal Palace table, until its place is built |
+| Village Mela | 35 wins | Not built |
+| Diwali Rooftop | open to all 3 days either side of Diwali; a win there keeps it | The old Diwali Night table |
+
+- **Wins:** every finished match a person wins on this device counts, in 2D or 3D, vs computer or pass and play. A computer winning
+  doesn't count, and a results screen shown twice counts once. Progress is kept in PlayerPrefs (`ggl.progress`).
+- **Unlock moment:** after a win that opens a place, a card shows it with the win fanfare and offers to play there next.
+- **Old saves:** players who picked a 3D theme before places existed keep the place that grew out of it (Royal Palace ->
+  Charbagh, Diwali Night -> Diwali Rooftop, Monsoon -> Monsoon Village); saved matches and settings load as before.
+- **Sideways:** a 3D match turns the screen to landscape (either way round); every other screen turns freely as before. The
+  board fills the screen, players sit in the corners by their yards, the dice tray moves beside whoever is rolling.
+
+### Haveli Garden: how it's built and lit
+
+The place is modelled and lit in Blender by `ludo-game/tools/haveli` (`scene_kit.py` builds it, `haveli_bake.py` bakes and
+exports it). The light is baked there, so **no light baking is needed in Unity**:
+
+- Four groups (board, havelis, garden, ground) are each joined into one mesh with its own 2048 picture. Cycles bakes the
+  surface colour, the sunlight and the bounced light into the picture; the game shows it with an unlit material.
+- The meshes are in `places/haveli/scene.bytes` (format in `Core/Places/BakedScene.cs`), about 58,000 triangles; four
+  draw calls. Faces nobody can see (undersides, anything covered) are left out before baking.
+- Figures and the die are lit by one directional light matching the baked sun, with no real-time shadows; each figure has a
+  soft round shadow under it.
+- Moving touches: butterflies over the flower beds, a jet in each haveli's fountain, marigold petals on the breeze, and a
+  garden sound loop (birds and fountains, synthesised).
+- To change the place: edit `scene_kit.py`, run `blender -b -P haveli_bake.py -- OUTDIR 2048 96`, and copy `scene.bytes`
+  and the four PNGs into `Resources/CourtyardArt/places/haveli`. A core test checks that every square a piece can stand on
+  sits under it at the right height.
+
+The toy-style family figures are made separately; `docs/toy-figures/README.md` has the pictures, prompts and Tripo settings.
+
+## 3D table themes
+
+Courtyard Day, Diwali Night, Royal Palace, Monsoon Garden and Living Room. Four of them now draw the table places above;
+Courtyard Day is kept as the fallback when a place's files are missing.
 Each is a text file in `Resources/CourtyardArt/themes` (table, board wood and trim, painted top, light, props, lamps, rain or
 twinkling lights), generated with the art scripts kept alongside the project files; the preview renders read the same files.
 
@@ -133,6 +179,12 @@ Computer players never see future dice.
 Dice values come from a seeded generator inside the rules engine, never from animation. The dice tray shows the most recent rolls. Saved matches store the generator state, so a resumed game continues exactly.
 
 ## Not verified yet
+
+Places (phase 8): the Haveli Garden pictures were checked by rendering the exported meshes back in Blender as the game draws them,
+not in Unity. Check in Unity: that the Unlit and BlobShadow templates exist (Courtyard Ludo > Set Up Project, which runs by itself
+once after this update), that the baked colours look the same on a phone (sRGB, ASTC 6x6), the figures' brightness next to the
+baked plaza (the `sun` line in `places/haveli.txt`), the landscape layout on short and tall phones, that the screen turns back
+upright after a 3D match, and frame rate on a mid-range phone (target 60).
 
 Nothing has been opened in Unity or run on a phone. The goti cut, dice and theme previews were drawn from the code's numbers
 (2D with the screen emulator, 3D in Blender), not recorded in Unity. Things most likely to need tuning in Unity: the dice stage's

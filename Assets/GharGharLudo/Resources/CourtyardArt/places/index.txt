@@ -1,0 +1,10 @@
+# The places in the order the setup screen shows them. Each has its own file beside this one.
+haveli
+home
+monsoon
+desert
+backwater
+himalaya
+charbagh
+mela
+diwali

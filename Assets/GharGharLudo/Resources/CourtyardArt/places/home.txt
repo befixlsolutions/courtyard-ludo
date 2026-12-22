@@ -1,0 +1,5 @@
+name Home Table
+sub The family's own table, light on any phone
+wins 0
+look table:living
+legacy living

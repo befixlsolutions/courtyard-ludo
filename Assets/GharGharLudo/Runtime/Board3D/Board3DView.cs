@@ -37,6 +37,8 @@ namespace GharGharLudo
         float _pitch = 58f, _pitchTarget = 58f;
         Vector2Int _rtSize;
         Text _viewLabel;
+        RectTransform _viewButton;
+        bool _wideLayout;
 
         static readonly Vector3 WorldOrigin = new Vector3(0, -500f, 0); // far from anything else in the scene
 
@@ -71,7 +73,7 @@ namespace GharGharLudo
             camGo.transform.SetParent(_world, false);
             _cam = camGo.AddComponent<Camera>();
             _cam.clearFlags = CameraClearFlags.SolidColor;
-            _cam.backgroundColor = _theme != null ? _theme.Background : Color.Lerp(Palette.Navy, Palette.WoodDark, 0.35f);
+            _cam.backgroundColor = _baked ? _look.Background : _theme != null ? _theme.Background : Color.Lerp(Palette.Navy, Palette.WoodDark, 0.35f);
             _cam.cullingMask = ~DiceStage.LayerMask;
             _cam.fieldOfView = 30f;
             _cam.nearClipPlane = 1f;
@@ -80,13 +82,15 @@ namespace GharGharLudo
 
             // View toggle in the board corner.
             var btn = Ui.Button(host, "Top view", ToggleView, Ui.ButtonStyle.Quiet, 30);
-            btn.GetComponent<RectTransform>().Box(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-10, -10), new Vector2(190, 70));
+            _viewButton = btn.GetComponent<RectTransform>();
+            _viewButton.Box(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-10, -10), new Vector2(190, 70));
             if (!Art.Has("ui/track")) btn.GetComponent<Image>().color = new Color(0.05f, 0.1f, 0.12f, 0.55f);
             _viewLabel = btn.GetComponentInChildren<Text>();
         }
 
         void OnDestroy()
         {
+            SoundBank.Ambience(null);
             if (_world != null) Destroy(_world.gameObject);
             if (_rt != null) { _rt.Release(); Destroy(_rt); }
         }
@@ -94,7 +98,7 @@ namespace GharGharLudo
         void ToggleView()
         {
             _viewMode = 1 - _viewMode;
-            _pitchTarget = _viewMode == 0 ? 58f : 86f;
+            _pitchTarget = _viewMode == 0 ? TablePitch : 86f;
             if (GameSettings.ReducedMotion) _pitch = _pitchTarget;
             _viewLabel.text = _viewMode == 0 ? "Top view" : "Table view";
         }
@@ -116,10 +120,59 @@ namespace GharGharLudo
 
         BoardTheme _theme;
 
+        /// <summary>The place chosen at setup, how it looks, and whether it was built from its baked files.</summary>
+        PlaceInfo _place;
+        PlaceLook _look;
+        bool _baked;
+        /// <summary>How far the squares a piece stands on sit above the plain table's board top (baked places have raised tiles).</summary>
+        float _floorLift;
+
+        float TablePitch => _baked ? _look.Pitch : 58f;
+
         void BuildScene()
         {
-            // The theme chosen at setup (Courtyard Day, Diwali Night, Royal Palace, Monsoon Garden or Living Room).
-            _theme = BoardTheme.Load(GameSettings.BoardTheme);
+            _place = PlaceLibrary.SelectedPlace;
+            _look = PlaceLook.For(_place);
+            if (!string.IsNullOrEmpty(_look.Scene)) _baked = BuildBakedPlace();
+            if (!_baked) BuildTable(_look.TableTheme ?? "courtyard");
+            _pitch = _pitchTarget = TablePitch;
+
+            _piecesRoot = new GameObject("Pieces").transform;
+            _piecesRoot.SetParent(_world, false);
+            _piecesRoot.localPosition = new Vector3(0, _floorLift, 0);
+            _dice = Dice3D.Create(_world);
+            SoundBank.Ambience(_look.Ambience);
+        }
+
+        /// <summary>
+        /// A baked place: its meshes and pictures (light already in them), a sun that lights only the figures and the die to
+        /// match the bake, and no real-time shadows (each figure gets a soft blob instead).
+        /// </summary>
+        bool BuildBakedPlace()
+        {
+            var root = new GameObject("PlaceRoot").transform;
+            root.SetParent(_world, false);
+            if (!PlaceScene.Build(root, _look)) { Destroy(root.gameObject); return false; }
+            var lightGo = new GameObject("Sun");
+            lightGo.transform.SetParent(_world, false);
+            lightGo.transform.localRotation = Quaternion.Euler(_look.SunEuler);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = _look.SunColor;
+            light.intensity = _look.SunIntensity;
+            light.shadows = LightShadows.None;
+            light.cullingMask = ~DiceStage.LayerMask;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = _look.Ambient;
+            _floorLift = _look.Floor - 0.012f;
+            _theme = null;
+            return true;
+        }
+
+        /// <summary>The table look: the board on a table in one of the original five themes.</summary>
+        void BuildTable(string themeId)
+        {
+            _theme = BoardTheme.Load(themeId);
             var t = _theme ?? new BoardTheme { Id = "courtyard" };
 
             var lightGo = new GameObject("Sun");
@@ -165,10 +218,6 @@ namespace GharGharLudo
             HomeTri(c0, c1, mid, PlayerColor.Green);  // top
             HomeTri(c1, c2, mid, PlayerColor.Yellow); // right
             HomeTri(c2, c3, mid, PlayerColor.Blue);   // bottom
-
-            _piecesRoot = new GameObject("Pieces").transform;
-            _piecesRoot.SetParent(_world, false);
-            _dice = Dice3D.Create(_world);
         }
 
         /// <summary>Builds the theme's surroundings: its props, lamps, pictures on the table, rain or twinkling lights.</summary>
@@ -317,6 +366,14 @@ namespace GharGharLudo
                 _cam.enabled = true;
                 _fittedPitch = -1f;
             }
+            bool wide = _area.rect.width > _area.rect.height * 1.3f;
+            if (wide != _wideLayout && _viewButton != null)
+            {
+                // On the full-screen landscape board the corners hold the players, so the button sits at the right edge.
+                _wideLayout = wide;
+                if (wide) _viewButton.Box(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-24, 0), new Vector2(190, 70));
+                else _viewButton.Box(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-10, -10), new Vector2(190, 70));
+            }
             _pitch = Mathf.Lerp(_pitch, _pitchTarget, 1f - Mathf.Exp(-Time.deltaTime * 6f));
             if (Mathf.Abs(_pitch - _fittedPitch) > 0.05f) { FitCamera(); _fittedPitch = _pitch; }
             _cam.transform.position = _camHome + _cam.transform.rotation * _shake;
@@ -342,13 +399,26 @@ namespace GharGharLudo
                 _cam.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
                 if (Fits()) hi = d; else lo = d;
             }
-            _cam.transform.position = target - forward * (hi * CameraZoom);
+            _cam.transform.position = target - forward * (hi * (_baked ? 1f : CameraZoom));
             _camHome = _cam.transform.position;
         }
 
         bool Fits()
         {
             const float m = 0.02f;
+            if (_baked && _viewMode == 0)
+            {
+                // A baked place frames its plaza (the cut-corner octagon) and the havelis' roofs behind it.
+                float h = _look.FitHalf, c = _look.FitCut;
+                for (int i = 0; i < 8; i++)
+                {
+                    float x = (i == 0 || i == 5) ? -h + c : (i == 1 || i == 4) ? h - c : (i == 2 || i == 3) ? h : -h;
+                    float z = (i == 0 || i == 1) ? -h : (i == 4 || i == 5) ? h : (i == 2 || i == 7) ? -h + c : h - c;
+                    if (!InView(new Vector3(x, 0, z), m)) return false;
+                }
+                foreach (var e in _look.FitExtra) if (!InView(e, m)) return false;
+                return true;
+            }
             for (int i = 0; i < 4; i++)
             {
                 float x = (i % 2 == 0) ? -8.35f : 8.35f, z = (i < 2) ? -8.35f : 8.35f;
@@ -359,6 +429,12 @@ namespace GharGharLudo
                 }
             }
             return true;
+        }
+
+        bool InView(Vector3 local, float m)
+        {
+            var vp = _cam.WorldToViewportPoint(WorldOrigin + local);
+            return vp.z > 0 && vp.x >= m && vp.x <= 1 - m && vp.y >= m && vp.y <= 1 - m;
         }
 
         // ---------------- taps ----------------
@@ -396,6 +472,7 @@ namespace GharGharLudo
                     {
                         var kind = FamilyFigures.KindFor(s.Players[pl].Characters[k], k);
                         var fig = FamilyFigures.Build(_piecesRoot, kind, s.Players[pl].Color);
+                        if (_baked) AddBlobShadow(fig.transform);
                         _pieces.Add(new Piece { Player = pl, Index = k, Figure = fig });
                     }
             }
@@ -406,6 +483,26 @@ namespace GharGharLudo
                 FaceAlongRoute(p, s.Players[p.Player].Color);
             }
             Relayout();
+        }
+
+        /// <summary>A soft round shadow on the ground under a figure.</summary>
+        void AddBlobShadow(Transform figure)
+        {
+            var tex = Art.Tex("fx/blob");
+            var mat = tex != null ? Materials3D.BlobShadow(tex) : null;
+            if (mat == null) return;
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var col = q.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            q.name = "BlobShadow";
+            q.transform.SetParent(figure, false);
+            q.transform.localPosition = new Vector3(0, 0.006f, 0);
+            q.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            q.transform.localScale = new Vector3(0.72f, 0.72f, 1f);
+            var mr = q.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
         }
 
         void FaceAlongRoute(Piece p, PlayerColor col)
@@ -464,7 +561,7 @@ namespace GharGharLudo
         public IEnumerator ShowRoll(MatchState s, int player, int value)
         {
             var col = s.Players[player].Color;
-            var at = ToWorld(Board.BaseCentre(col)) + new Vector3(0, 0.012f, 0);
+            var at = ToWorld(Board.BaseCentre(col)) + new Vector3(0, 0.012f + _floorLift, 0);
             // Thrown in from the yard's outer side, between two of the waiting pieces, towards the board.
             var toCentre = -ToWorld(Board.BaseCentre(col));
             var dir = ((int)col % 2 == 0) ? new Vector3(Mathf.Sign(toCentre.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(toCentre.z));

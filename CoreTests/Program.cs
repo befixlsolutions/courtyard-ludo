@@ -46,6 +46,12 @@ namespace GharGharLudo.Tests
                 ("AI: moves a threatened piece to safety", AiEscapes),
                 ("AI: 600 full matches finish cleanly across modes and player counts", FullMatches),
                 ("AI: Normal and Hard beat Easy; Hard beats Normal", AiStrength),
+                ("Places: the 9 place files load in order; Haveli Garden and Home Table are free and built", PlacesCatalog),
+                ("Places: wins open places in order at 3, 7, 12, 18, 25 and 35, and nothing locks again", PlacesUnlockByWins),
+                ("Places: a results screen shown twice counts the win once; only a person's win counts", PlacesWinCounting),
+                ("Places: Diwali Rooftop opens for everyone at Diwali, and a win there keeps it", PlacesFestival),
+                ("Places: progress survives a save; old 3D theme picks carry over; a broken save starts fresh", PlacesSaves),
+                ("Haveli Garden: the baked scene reads back whole, within the phone budget, every square where the game puts pieces", HaveliScene),
             };
             if (args.Length > 0) tests = tests.Where(t => t.Item1.Contains(args[0])).ToList();
             return Runner.Run(tests);
@@ -820,5 +826,159 @@ namespace GharGharLudo.Tests
             Assert.True(hn > 0.50, "Hard should beat Normal");
             Assert.True(qhe > 0.55, "Hard should beat Easy in Quick");
         }
-    }
+    
+        // ---------------- places and unlocks ----------------
+
+        static PlaceCatalog Catalog()
+        {
+            string dir = System.IO.Path.Combine(AppContext.BaseDirectory, "../../../../Assets/GharGharLudo/Resources/CourtyardArt/places");
+            return PlaceCatalog.Load(name =>
+            {
+                var path = System.IO.Path.Combine(dir, name + ".txt");
+                return System.IO.File.Exists(path) ? System.IO.File.ReadAllText(path) : null;
+            });
+        }
+
+        static readonly DateTime Plain = new DateTime(2027, 3, 1);
+
+        static void PlacesCatalog()
+        {
+            var cat = Catalog();
+            var ids = string.Join(",", cat.Places.Select(p => p.Id));
+            Assert.Equal(ids, "haveli,home,monsoon,desert,backwater,himalaya,charbagh,mela,diwali", "place order");
+            Assert.Equal(cat.DefaultId, "haveli", "new players start in Haveli Garden");
+            var free = cat.Places.Where(p => p.WinsNeeded == 0 && !p.Festival).Select(p => p.Id).ToArray();
+            Assert.Equal(string.Join(",", free), "haveli,home", "free places");
+            Assert.True(cat.Get("haveli").Built && cat.Get("home").Built, "free places are built");
+            Assert.Equal(cat.Get("haveli").Look, "haveli", "Haveli Garden is the built scene");
+            var byWins = cat.Places.Where(p => !p.Festival && p.WinsNeeded > 0).Select(p => p.WinsNeeded).ToArray();
+            Assert.Equal(string.Join(",", byWins), "3,7,12,18,25,35", "wins needed, in unlock order");
+            Assert.True(cat.Get("diwali").Festival && cat.Get("diwali").FestivalDays.Count >= 9, "Diwali Rooftop has festival dates");
+            Assert.True(cat.Get("haveli").Extra.Any(l => l.StartsWith("scene ")), "the 3D view's lines are passed through");
+            Assert.Equal(cat.ForLegacy("palace").Id, "charbagh", "old Royal Palace theme grows into Charbagh");
+            Assert.Equal(cat.ForLegacy("courtyard").Id, "haveli", "old Courtyard Day becomes Haveli Garden");
+            Assert.True(cat.Get("nowhere") == null && cat.ForLegacy("nowhere") == null, "unknown ids give nothing");
+        }
+
+        static void PlacesUnlockByWins()
+        {
+            var cat = Catalog();
+            var pr = new PlaceProgress();
+            var expectOpen = new Dictionary<int, string> { { 3, "monsoon" }, { 7, "desert" }, { 12, "backwater" }, { 18, "himalaya" }, { 25, "charbagh" }, { 35, "mela" } };
+            Assert.True(pr.IsUnlocked(cat.Get("haveli"), Plain) && pr.IsUnlocked(cat.Get("home"), Plain), "free at start");
+            Assert.True(!pr.IsUnlocked(cat.Get("monsoon"), Plain), "Monsoon Village starts locked");
+            Assert.Equal(pr.WinsToGo(cat.Get("monsoon")), 3, "3 wins to go");
+            Assert.Equal(pr.NextByWins(cat).Id, "monsoon", "next place to open");
+            var everOpen = new HashSet<string>();
+            for (int w = 1; w <= 40; w++)
+            {
+                var opened = pr.RecordWin(cat, "haveli", Plain, "m" + w);
+                Assert.Equal(pr.Wins, w, "win counted");
+                string want = expectOpen.TryGetValue(w, out var id) ? id : "";
+                Assert.Equal(string.Join(",", opened.Select(p => p.Id)), want, $"places opened by win {w}");
+                foreach (var p in cat.Places) if (pr.IsUnlocked(p, Plain)) everOpen.Add(p.Id);
+                foreach (var e in everOpen) Assert.True(pr.IsUnlocked(cat.Get(e), Plain), $"{e} stays open after win {w}");
+            }
+            Assert.True(pr.NextByWins(cat) == null, "everything opened by wins");
+            Assert.True(!pr.IsUnlocked(cat.Get("diwali"), Plain), "wins alone never open the festival place");
+            Assert.True(pr.IsPlayable(cat.Get("charbagh"), Plain) && !pr.IsPlayable(cat.Get("desert"), Plain), "an open place without a scene yet can't be picked");
+        }
+
+        static void PlacesWinCounting()
+        {
+            var cat = Catalog();
+            var pr = new PlaceProgress();
+            pr.RecordWin(cat, "haveli", Plain, "abc");
+            pr.RecordWin(cat, "haveli", Plain, "abc");
+            Assert.Equal(pr.Wins, 1, "same match counted once");
+            pr.RecordWin(cat, "haveli", Plain, "def");
+            Assert.Equal(pr.Wins, 2, "next match counts");
+
+            RunMatch(RuleConfig.Classic(2), 77, new[] { AiLevel.Normal }, 5, out var computers);
+            Assert.True(!PlaceProgress.CountsAsWin(computers), "a computer winning doesn't count");
+            computers.Players[computers.Winner].IsComputer = false;
+            Assert.True(PlaceProgress.CountsAsWin(computers), "a person winning counts");
+            var unfinished = LudoRules.NewMatch(RuleConfig.Classic(2), Humans(2), 3);
+            Assert.True(!PlaceProgress.CountsAsWin(unfinished), "an unfinished match doesn't count");
+            string k1 = PlaceProgress.MatchKey(computers), k2 = PlaceProgress.MatchKey(computers);
+            Assert.True(k1 == k2 && k1.Length == 16, "match fingerprint is stable");
+            RunMatch(RuleConfig.Classic(2), 78, new[] { AiLevel.Normal }, 5, out var other);
+            Assert.True(PlaceProgress.MatchKey(other) != k1, "different matches, different fingerprints");
+        }
+
+        static void PlacesFestival()
+        {
+            var cat = Catalog();
+            var diwali = cat.Get("diwali");
+            var pr = new PlaceProgress();
+            Assert.True(pr.IsUnlocked(diwali, new DateTime(2027, 10, 29)), "open on Diwali 2027");
+            Assert.True(pr.IsUnlocked(diwali, new DateTime(2027, 10, 26)) && pr.IsUnlocked(diwali, new DateTime(2027, 11, 1)), "open 3 days either side");
+            Assert.True(!pr.IsUnlocked(diwali, new DateTime(2027, 10, 25)) && !pr.IsUnlocked(diwali, new DateTime(2027, 11, 2)), "closed outside the window");
+            Assert.Equal(diwali.NextFestival(new DateTime(2027, 3, 1)).Value, new DateTime(2027, 10, 26), "next festival start");
+
+            pr.RecordWin(cat, "haveli", new DateTime(2027, 10, 29), "a");
+            Assert.True(!pr.IsUnlocked(diwali, Plain), "winning elsewhere during Diwali doesn't keep it");
+            pr.RecordWin(cat, "diwali", new DateTime(2027, 10, 29), "b");
+            Assert.True(pr.IsUnlocked(diwali, Plain), "a win on the rooftop during Diwali keeps it for good");
+        }
+
+        static void PlacesSaves()
+        {
+            var cat = Catalog();
+            var pr = new PlaceProgress();
+            for (int i = 0; i < 8; i++) pr.RecordWin(cat, "haveli", Plain, "m" + i);
+            pr.RecordWin(cat, "diwali", new DateTime(2026, 11, 8), "fest");
+            var back = PlaceProgress.Parse(pr.Serialize());
+            Assert.Equal(back.Wins, 9, "wins saved");
+            Assert.Equal(back.LastCounted, "fest", "last match saved");
+            foreach (var p in cat.Places) Assert.Equal(back.IsUnlocked(p, Plain), pr.IsUnlocked(p, Plain), $"{p.Id} same after a save");
+
+            foreach (var bad in new[] { "", "nonsense", "wins=lots;keep=", "v=1;wins=-4" })
+            {
+                var f = PlaceProgress.Parse(bad);
+                Assert.Equal(f.Wins, 0, $"'{bad}' starts fresh");
+                Assert.True(f.IsUnlocked(cat.Get("haveli"), Plain) && !f.IsUnlocked(cat.Get("monsoon"), Plain), $"'{bad}' keeps the free places only");
+            }
+
+            var palace = PlaceProgress.FromLegacy(cat, "palace");
+            Assert.True(palace.IsUnlocked(cat.Get("charbagh"), Plain) && palace.Wins == 0, "Royal Palace players keep Charbagh");
+            var dw = PlaceProgress.FromLegacy(cat, "diwali");
+            Assert.True(dw.IsUnlocked(cat.Get("diwali"), Plain), "Diwali Night players keep the rooftop all year");
+            var court = PlaceProgress.FromLegacy(cat, "courtyard");
+            Assert.True(!court.Kept.Any(), "Courtyard Day players need nothing kept: Haveli Garden is free");
+            Assert.True(!PlaceProgress.FromLegacy(cat, null).Kept.Any(), "no old theme, nothing kept");
+        }
+
+        static void HaveliScene()
+        {
+            string path = System.IO.Path.Combine(AppContext.BaseDirectory, "../../../../Assets/GharGharLudo/Resources/CourtyardArt/places/haveli/scene.bytes");
+            var scene = BakedScene.Read(System.IO.File.ReadAllBytes(path));
+            Assert.Equal(string.Join(",", scene.Parts.Select(p => p.Atlas).Distinct().OrderBy(a => a)), "0,1,2,3", "board, havelis, garden and ground");
+            Assert.True(scene.Triangles < 90000, $"under 90,000 triangles (got {scene.Triangles})");
+            foreach (var p in scene.Parts)
+            {
+                Assert.True(p.Uvs.All(u => u >= 0 && u <= 1), p.Name + ": uvs inside the picture");
+                Assert.True(p.Positions.All(v => Math.Abs(v) < 60), p.Name + ": inside the garden");
+            }
+            // The board's squares must sit exactly where the 3D view stands pieces (one unit per square, centred), at the
+            // place's floor height: a flat top within half a square of every position a piece can take.
+            var board = scene.Parts.Where(p => p.Atlas == 0).ToList();
+            bool FlatAt(double x, double z, double r)
+            {
+                int n = 0;
+                foreach (var p in board)
+                    for (int i = 0; i < p.VertexCount; i++)
+                        if (Math.Abs(p.Positions[i * 3 + 1] - 0.07) < 0.006 && Math.Abs(p.Positions[i * 3] - x) < r && Math.Abs(p.Positions[i * 3 + 2] - z) < r) n++;
+                return n >= 3;
+            }
+            foreach (PlayerColor c in Enum.GetValues(typeof(PlayerColor)))
+                for (int pos = -1; pos <= Board.Home; pos++)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        if (pos >= 0 && k > 0) break;
+                        var g = Board.PiecePoint(c, k, pos);
+                        Assert.True(FlatAt(g.X - 7.5, 7.5 - g.Y, pos == Board.Home ? 1.6 : 0.5), $"{c} square {pos} (piece {k}) has a standing surface at the floor height");
+                    }
+        }
+}
 }

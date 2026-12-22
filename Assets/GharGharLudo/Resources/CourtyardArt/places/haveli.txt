@@ -1,0 +1,29 @@
+name Haveli Garden
+sub A stone plaza between four family havelis
+wins 0
+look haveli
+legacy courtyard
+# Built and baked by tools/haveli (haveli_bake.py): the meshes and the light of the plaza, havelis and garden are in
+# places/haveli/scene.bytes and its four pictures, shown unlit. The lines below light only the figures and the die.
+scene places/haveli/scene
+# Sun for the figures: the bake's sun (Unity euler x, y), its warm colour and strength; flat ambient light; the colour
+# behind the far garden.
+sun 35 42 1 0.8 0.6 1.15
+ambient 0.6 0.54 0.48
+bg 0.43 0.56 0.27
+# Squares a piece stands on are this high (raised tiles, yard floors, the centre).
+floor 0.07
+# Table view: pitch, then the plaza outline the camera keeps in view (half size, corner cut), plus the two far havelis'
+# roofs (Unity x, y, z). The top view frames the board alone.
+camera 50 9.25 3.55
+fit -11.5 3.2 11.5
+fit 11.5 3.2 11.5
+# Moving things: butterflies over the flower beds, a jet in each haveli's fountain, marigold petals on the breeze.
+fx butterflies 7
+fx fountains
+fx petals 10
+fountain -7.79 1.2 10.88
+fountain 10.88 1.2 7.79
+fountain 7.79 1.2 -10.88
+fountain -10.88 1.2 -7.79
+sound ambience_garden

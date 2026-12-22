@@ -90,6 +90,35 @@ namespace GharGharLudo
 
         public static void DiceHit(float strength) { if (Instance != null) Instance.PlayDiceHit(strength); }
 
+        AudioSource _ambience;
+        string _ambienceName;
+
+        /// <summary>
+        /// A place's background sound (birds and fountains in Haveli Garden), looped quietly under the match. Null stops it.
+        /// Follows the Sound setting each frame, so turning sound off silences it at once.
+        /// </summary>
+        public static void Ambience(string name)
+        {
+            if (Instance == null) return;
+            var sb = Instance;
+            if (name == sb._ambienceName) return;
+            sb._ambienceName = name;
+            if (sb._ambience == null)
+            {
+                sb._ambience = sb.gameObject.AddComponent<AudioSource>();
+                sb._ambience.loop = true; sb._ambience.playOnAwake = false; sb._ambience.spatialBlend = 0; sb._ambience.volume = 0.32f;
+            }
+            sb._ambience.Stop();
+            var clip = string.IsNullOrEmpty(name) ? null : Load(name);
+            sb._ambience.clip = clip;
+            if (clip != null) sb._ambience.Play();
+        }
+
+        void LateUpdate()
+        {
+            if (_ambience != null) _ambience.mute = !GameSettings.Sound;
+        }
+
         static AudioClip Make(string name, float seconds, System.Func<float, float> f)
         {
             int n = Mathf.CeilToInt(seconds * Rate);

@@ -11,12 +11,46 @@ namespace GharGharLudo.EditorTools
     /// </summary>
     public sealed class CourtyardArtImporter : AssetPostprocessor
     {
+        void OnPreprocessAudio()
+        {
+            string path = assetPath.Replace('\\', '/');
+            if (!path.Contains("/Resources/CourtyardArt/audio/ambience_")) return;
+            // Long background loops: kept compressed in memory rather than decompressed (a 16 s loop is 1.4 MB raw).
+            var ai = assetImporter as AudioImporter;
+            if (ai == null) return;
+            var s = ai.defaultSampleSettings;
+            s.loadType = AudioClipLoadType.CompressedInMemory;
+            s.compressionFormat = AudioCompressionFormat.Vorbis;
+            s.quality = 0.5f;
+            ai.defaultSampleSettings = s;
+            ai.forceToMono = true;
+        }
+
         void OnPreprocessTexture()
         {
             string path = assetPath.Replace('\\', '/');
             if (!path.Contains("/Resources/CourtyardArt/")) return;
             var ti = assetImporter as TextureImporter;
             if (ti == null) return;
+            if (path.Contains("/places/"))
+            {
+                // A baked place's pictures: seen at an angle (mipmaps), clamped, no alpha, and the light is in the colour,
+                // so they stay sRGB. ASTC 6x6 on Android keeps four 2048 pictures near 7 MB.
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaSource = TextureImporterAlphaSource.None;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.mipmapEnabled = !path.EndsWith("_thumb.png");
+                ti.anisoLevel = 4;
+                ti.maxTextureSize = 2048;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                var android = ti.GetPlatformTextureSettings("Android");
+                android.overridden = true;
+                android.maxTextureSize = 2048;
+                android.format = path.EndsWith("ground.png") ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6;
+                ti.SetPlatformTextureSettings(android);
+                return;
+            }
             bool themes = path.Contains("/themes/");
             bool board3d = path.EndsWith("board/top3d.png") || path.Contains("/dice/") && path.EndsWith("_atlas.png") || themes;
             ti.textureType = TextureImporterType.Default;

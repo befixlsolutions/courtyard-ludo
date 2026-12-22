@@ -54,6 +54,7 @@ namespace GharGharLudo
         RectTransform NewScreen(string name, Action back)
         {
             CloseOverlay();
+            if (name != "Match" && name != "Results") Orientation.Free();
             if (_driver != null) { Destroy(_driver); _driver = null; }
             if (_screen != null) Destroy(_screen.gameObject);
             _screen = Ui.Rect(name, _safe);
@@ -287,23 +288,38 @@ namespace GharGharLudo
             };
             paintTiles();
 
-            // The 3D board's theme: five tables to play on, each a picture tile. Used whenever the 3D board is chosen.
-            var themeCard = Section(content, "3D board theme", 2 * 250 + 14, 50);
-            var themeGrid = Grid(themeCard, 3, 250);
-            themeGrid.Place(0, 0, 1, 1, 0, 50, 0, 0);
-            var themeTiles = new System.Collections.Generic.List<Button>();
-            Action paintThemes = null;
-            foreach (var id in BoardTheme.Ids)
+            // Places for the 3D board: open ones can be picked; locked ones say how many more wins open them.
+            var cat = PlaceLibrary.Catalog;
+            var progress = PlaceLibrary.Progress;
+            int placeRows = (cat.Places.Count + 2) / 3;
+            const float placeCell = 300;
+            var placeCard = Section(content, "3D place", placeRows * placeCell + (placeRows - 1) * 14, 60);
+            var placeGrid = Grid(placeCard, 3, placeCell);
+            placeGrid.Place(0, 0, 1, 1, 0, 60, 0, 0);
+            var placeTiles = new System.Collections.Generic.List<Button>();
+            Action paintPlaces = null;
+            Text placeNote = null;
+            foreach (var place in cat.Places)
             {
-                string themeId = id;
-                var rt = Ui.Rect("Theme", themeGrid);
+                var info = place;
+                bool open = progress.IsPlayable(info, PlaceLibrary.Today);
+                var rt = Ui.Rect("Place", placeGrid);
                 var bg = rt.gameObject.AddComponent<Image>();
                 bg.UseArt("ui/tile");
                 if (bg.sprite == null) { bg.sprite = Sprites.Rounded; bg.type = Image.Type.Sliced; bg.color = Palette.NavyPanel; }
-                var pic = Ui.Picture(rt, "themes/" + id + "_thumb", "Thumb");
-                pic.rectTransform.Place(0.07f, 0.24f, 0.93f, 0.95f);
-                var label = Ui.FitLabel(rt, BoardTheme.DisplayName(id), 30, Palette.Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                label.rectTransform.Place(0, 0, 1, 0.24f, 8, 6, 8, 0);
+                string thumb = info.Look.StartsWith("table:") ? "themes/" + info.Look.Substring(6) + "_thumb" : "places/" + info.Id + "_thumb";
+                var pic = Ui.Picture(rt, thumb, "Thumb");
+                pic.rectTransform.Place(0.07f, 0.34f, 0.93f, 0.95f);
+                if (!open) pic.color = new Color(0.42f, 0.4f, 0.45f, 1f);
+                var label = Ui.FitLabel(rt, info.Name, 28, open ? Palette.Cream : Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                label.rectTransform.Place(0, 0.17f, 1, 0.34f, 8, 0, 8, 0);
+                var status = Ui.FitLabel(rt, PlaceLibrary.Status(info), 22, open ? Palette.Muted : Palette.Gold, TextAnchor.MiddleCenter);
+                status.rectTransform.Place(0, 0, 1, 0.17f, 8, 6, 8, 0);
+                if (!open)
+                {
+                    var lockIcon = Ui.Picture(rt, "places/lock", "Lock");
+                    lockIcon.rectTransform.Box(new Vector2(0.5f, 0.64f), new Vector2(0.5f, 0.64f), Vector2.zero, new Vector2(84, 84));
+                }
                 var check = Ui.Picture(rt, "ui/check", "Check");
                 check.rectTransform.Box(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, -8), new Vector2(48, 48));
                 var b = rt.gameObject.AddComponent<Button>();
@@ -311,28 +327,35 @@ namespace GharGharLudo
                 b.onClick.AddListener(() =>
                 {
                     SoundBank.Ui();
-                    GameSettings.BoardTheme = themeId;
+                    if (!progress.IsPlayable(info, PlaceLibrary.Today))
+                    {
+                        placeNote.text = info.Name + ": " + (progress.IsUnlocked(info, PlaceLibrary.Today) ? "unlocked, and it arrives in an update." : PlaceLibrary.Status(info) + " to open it.");
+                        return;
+                    }
+                    PlaceLibrary.Selected = info.Id;
                     if (m.Style != BoardStyle.Family3D) { m.Style = BoardStyle.Family3D; paintTiles(); }
-                    paintThemes();
+                    paintPlaces();
                 });
-                themeTiles.Add(b);
+                placeTiles.Add(b);
             }
-            paintThemes = () =>
+            paintPlaces = () =>
             {
-                for (int i = 0; i < themeTiles.Count; i++)
+                string sel = PlaceLibrary.Selected;
+                for (int i = 0; i < placeTiles.Count; i++)
                 {
-                    bool on = GameSettings.BoardTheme == BoardTheme.Ids[i];
-                    var bg = themeTiles[i].GetComponent<Image>();
+                    bool on = cat.Places[i].Id == sel;
+                    var bg = placeTiles[i].GetComponent<Image>();
                     if (Art.Has("ui/tile_sel")) bg.UseArt(on ? "ui/tile_sel" : "ui/tile");
                     else bg.color = on ? Color.Lerp(Palette.NavyPanel, Palette.Gold, 0.35f) : Palette.NavyPanel;
-                    themeTiles[i].GetComponentInChildren<Text>().color = on ? Palette.Gold : Palette.Cream;
-                    var check = themeTiles[i].transform.Find("Check");
+                    var check = placeTiles[i].transform.Find("Check");
                     if (check != null) check.gameObject.SetActive(on && Art.Has("ui/check"));
                 }
+                var next = progress.NextByWins(cat);
+                placeNote.text = $"Wins so far: {progress.Wins}." + (next != null ? $" {next.Name} opens at {next.WinsNeeded}." : " Every place is open.") + " 3D plays sideways.";
             };
-            paintThemes();
-            var themeNote = Ui.Label(themeCard, "Picking a theme switches the board to 3D Family.", 27, Palette.Muted);
-            themeNote.rectTransform.Place(0, 0, 1, 0, 0, 0, 0, -50);
+            placeNote = Ui.FitLabel(placeCard, "", 27, Palette.Muted, TextAnchor.MiddleLeft);
+            placeNote.rectTransform.Place(0, 0, 1, 0, 0, 0, 0, -60);
+            paintPlaces();
 
             var rules = Section(content, "Rules", 90, 70);
             Ui.Segmented(rules, new[] { "Classic", "Quick" }, m.Rules.Preset == RulePreset.Quick ? 1 : 0, i =>
@@ -612,7 +635,8 @@ namespace GharGharLudo
             var st = resumed ?? LudoRules.NewMatch(m.FinalRules(), m.ToSetups(), (ulong)DateTime.Now.Ticks);
             var s = NewScreen("Match", null);
             _back = ShowPause;
-            var hud = MatchHud.Create(s, st);
+            if (m.Style == BoardStyle.Family3D) Orientation.Landscape(); else Orientation.Free();
+            var hud = MatchHud.Create(s, st, m.Style);
             hud.PauseTapped += ShowPause;
             IBoardView view = BoardFactory.Create(m.Style, hud.BoardArea);
             _driver = s.gameObject.AddComponent<MatchDriver>();
@@ -671,6 +695,7 @@ namespace GharGharLudo
             var col = Ui.Column(s, 18);
             col.Box(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 1300));
             col.gameObject.AddComponent<FitInside>().Margin = 30;
+            var opened = PlaceLibrary.RecordMatch(st, _lastSetup != null ? _lastSetup.Style : BoardStyle.Flat2D);
             var winner = st.Players[st.Winner];
             Ui.FitLabel(col, winner.Name == "You" ? "You win!" : winner.Name + " wins!", 90, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold).Height(140);
             Ui.Label(col, $"{st.TurnNumber} turns · {st.RollHistory.Count} rolls", 34, Palette.Muted).Height(60);
@@ -693,6 +718,48 @@ namespace GharGharLudo
             var setup = _lastSetup;
             Ui.Button(col, "Play again", () => StartMatch(setup, FreshFrom(st)), Ui.ButtonStyle.Primary, 50).Height(130);
             Ui.Button(col, "Home", ShowHome, Ui.ButtonStyle.Secondary, 46).Height(120);
+            if (opened.Count > 0) ShowUnlocked(opened, 0);
+        }
+
+        /// <summary>
+        /// The unlock moment: a card for each place a win just opened, with its picture, a burst of light, the win fanfare
+        /// and a choice to play there next. A place that isn't built yet says it arrives in an update.
+        /// </summary>
+        void ShowUnlocked(System.Collections.Generic.List<PlaceInfo> opened, int index)
+        {
+            if (index >= opened.Count) { CloseOverlay(); return; }
+            var place = opened[index];
+            var o = NewOverlay("Unlocked");
+            var card = Card(o, 860, 1000, true);
+            var burst = Ui.Picture(card, "fx/sunburst", "Burst");
+            burst.rectTransform.Place(-0.15f, 0.25f, 1.15f, 1.25f);
+            burst.color = new Color(1f, 0.85f, 0.4f, 0.55f);
+            burst.gameObject.AddComponent<Spin>().Speed = GameSettings.ReducedMotion ? 0f : 12f;
+            var title = Ui.FitLabel(card, "New place unlocked!", 60, Palette.Maroon, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.Place(0, 1, 1, 1, 40, -140, 40, 30);
+            string thumb = place.Look.StartsWith("table:") ? "themes/" + place.Look.Substring(6) + "_thumb" : "places/" + place.Id + "_thumb";
+            var pic = Ui.Picture(card, thumb, "Thumb");
+            pic.rectTransform.Place(0.1f, 0.4f, 0.9f, 0.84f);
+            pic.gameObject.AddComponent<PopIn>();
+            var name = Ui.FitLabel(card, place.Name, 52, Palette.Maroon, TextAnchor.MiddleCenter, FontStyle.Bold);
+            name.rectTransform.Place(0, 0.3f, 1, 0.4f, 40, 0, 40, 0);
+            var sub = Ui.FitLabel(card, place.Built ? place.Sub : place.Sub + ". It arrives in an update.", 32, new Color(0.35f, 0.22f, 0.16f), TextAnchor.MiddleCenter);
+            sub.rectTransform.Place(0, 0.22f, 1, 0.3f, 50, 0, 50, 0);
+            SoundBank.Fx(Sfx.Win, 0.7f);
+            var row = Ui.Rect("Buttons", card);
+            row.Place(0, 0, 1, 0.2f, 50, 40, 50, 10);
+            if (place.Built)
+            {
+                var play = Ui.Button(row, "Play there next", () => { PlaceLibrary.Selected = place.Id; if (_lastSetup != null) _lastSetup.Style = BoardStyle.Family3D; ShowUnlocked(opened, index + 1); }, Ui.ButtonStyle.Primary, 40);
+                play.GetComponent<RectTransform>().Place(0, 0, 0.58f, 1, 0, 0, 10, 0);
+                var later = Ui.Button(row, "Later", () => ShowUnlocked(opened, index + 1), Ui.ButtonStyle.Secondary, 40);
+                later.GetComponent<RectTransform>().Place(0.58f, 0, 1, 1, 10, 0, 0, 0);
+            }
+            else
+            {
+                var ok = Ui.Button(row, "Lovely", () => ShowUnlocked(opened, index + 1), Ui.ButtonStyle.Primary, 40);
+                ok.GetComponent<RectTransform>().Fill();
+            }
         }
 
         static string Ordinal(int n) => n == 1 ? "1st" : n == 2 ? "2nd" : n == 3 ? "3rd" : n + "th";

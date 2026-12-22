@@ -37,11 +37,15 @@ namespace GharGharLudo
 
         const float PlateH = 128, AvatarSize = 140, TraySize = 150;
 
-        public static MatchHud Create(RectTransform parent, MatchState s)
+        /// <summary>The 3D board in landscape fills the whole screen, with the players in its corners (see LayoutImmersive).</summary>
+        bool _immersive;
+
+        public static MatchHud Create(RectTransform parent, MatchState s, BoardStyle style = BoardStyle.Flat2D)
         {
             var rt = Ui.Rect("MatchHud", parent);
             rt.Fill();
             var h = rt.gameObject.AddComponent<MatchHud>();
+            h._immersive = style == BoardStyle.Family3D;
             h.Build(rt, s);
             return h;
         }
@@ -307,6 +311,7 @@ namespace GharGharLudo
             float W = size.x, H = size.y;
             bool portrait = W <= H * 0.9f;
             int current = _state != null ? _state.Current : 0;
+            if (!portrait && _immersive) { LayoutImmersive(W, H, current); return; }
             if (portrait)
             {
                 const float top = 150, ribbon = 96, gap = 14, shelfMin = 250;
@@ -366,6 +371,35 @@ namespace GharGharLudo
                 Put(_toastBg.rectTransform, bx + board * 0.1f, by + 30, board * 0.8f, 90);
                 Put(_momentLayer, bx, by, board, board);
             }
+        }
+
+        /// <summary>
+        /// The 3D board played sideways: the board fills the screen behind everything; each player sits in the corner of
+        /// their own yard (red top left, green top right, yellow bottom right, blue bottom left), with the dice tray beside
+        /// whoever is rolling. The pause bar is a small strip at the top left, the turn ribbon at the top centre, and the
+        /// latest line and recent rolls on the left side, over the garden, clear of the board.
+        /// </summary>
+        void LayoutImmersive(float W, float H, int current)
+        {
+            Put(BoardArea, 0, 0, W, H);
+            const float m = 18;
+            Put(_top, m, H - 112 - m, 560, 112);
+            Put(_ribbon, W / 2 - 280, H - 92 - 6, 560, 98);
+            float topRow = H - 112 - m - 14 - PlateH, bottomRow = m;
+            for (int i = 0; i < _plates.Length; i++)
+            {
+                var col = _state.Players[i].Color;
+                bool isTop = col == PlayerColor.Red || col == PlayerColor.Green;
+                bool left = col == PlayerColor.Red || col == PlayerColor.Blue;
+                float y = isTop ? (left ? topRow : H - PlateH - m) : bottomRow;
+                PlacePlate(i, y, left, W, i == current);
+            }
+            // Over the garden on the left, between the two left-hand players.
+            float shelfW = Mathf.Min(520, W * 0.24f), shelfH = Mathf.Min(260, H * 0.3f);
+            Put(_shelf, m, (H - shelfH) / 2, shelfW, shelfH);
+            Put(_toastBg.rectTransform, W / 2 - 380, H * 0.1f, 760, 90);
+            // Family moments and the goti-cut banner are drawn for a square board: centre a square on the screen.
+            Put(_momentLayer, (W - H) / 2, 0, H, H);
         }
 
         /// <summary>Portrait: avatar at the board's edge, name plate beside it, and the dice tray inside of the plate when it's this player's turn.</summary>

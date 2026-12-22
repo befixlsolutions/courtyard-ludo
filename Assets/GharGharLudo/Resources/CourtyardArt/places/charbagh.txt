@@ -1,0 +1,5 @@
+name Charbagh Palace Garden
+sub Marble, water channels and lanterns at night
+wins 25
+look table:palace
+legacy palace

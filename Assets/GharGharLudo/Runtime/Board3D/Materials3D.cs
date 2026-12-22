@@ -96,6 +96,51 @@ namespace GharGharLudo
             return m;
         }
 
+        static Material _unlit, _blob;
+
+        /// <summary>
+        /// A baked picture shown exactly as it is, with no lighting: used for a baked place, whose light, shadows and
+        /// colour are all in the picture. Uses the Unlit template the editor setup saves (URP Unlit or built-in Unlit/Texture).
+        /// </summary>
+        public static Material Baked(Texture2D tex)
+        {
+            if (_unlit == null) _unlit = Resources.Load<Material>("GharGharLudoMaterials/Unlit");
+            Material m;
+            if (_unlit != null) m = new Material(_unlit);
+            else
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader == null) shader = Shader.Find("Unlit/Texture");
+                if (shader == null) return Textured(tex, 0f);
+                m = new Material(shader);
+            }
+            m.mainTexture = tex;
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            m.color = Color.white;
+            return m;
+        }
+
+        /// <summary>The soft round shadow under a figure on a baked place (real-time shadows can't fall on baked pictures).</summary>
+        public static Material BlobShadow(Texture2D tex)
+        {
+            if (_blob != null) return _blob;
+            var template = Resources.Load<Material>("GharGharLudoMaterials/BlobShadow");
+            if (template != null) _blob = new Material(template);
+            else
+            {
+                var shader = Shader.Find("Unlit/Transparent");
+                if (shader == null) return null;                  // no transparent shader: go without the blob
+                _blob = new Material(shader);
+            }
+            _blob.mainTexture = tex;
+            if (_blob.HasProperty("_BaseMap")) _blob.SetTexture("_BaseMap", tex);
+            var tint = new Color(0.16f, 0.09f, 0.04f, 0.62f);  // warm, like the baked shadows
+            _blob.color = tint;
+            if (_blob.HasProperty("_BaseColor")) _blob.SetColor("_BaseColor", tint);
+            return _blob;
+        }
+
         static void SetSmoothness(Material m, float s)
         {
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", s);

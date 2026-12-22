@@ -1,0 +1,3 @@
+name Desert Fort
+sub A sandstone fort at sunset
+wins 7

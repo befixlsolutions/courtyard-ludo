@@ -1,0 +1,5 @@
+name Monsoon Village
+sub A village courtyard in the rain
+wins 3
+look table:monsoon
+legacy monsoon

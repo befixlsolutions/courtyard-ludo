@@ -23,7 +23,7 @@ namespace GharGharLudo
         public static BoardStyle Style { get => (BoardStyle)GetInt("style", 0); set => SetInt("style", (int)value); }
         /// <summary>The look of the dice: brass, wood, rangoli or diya. Every look rolls the same way.</summary>
         public static string DiceTheme { get => PlayerPrefs.GetString(Prefix + "dice", "brass"); set { PlayerPrefs.SetString(Prefix + "dice", value); PlayerPrefs.Save(); } }
-        /// <summary>The 3D board's theme: courtyard, diwali, palace, monsoon or living (see BoardTheme).</summary>
+        /// <summary>The old 3D table theme pick (before places). Kept so PlaceLibrary can carry it over; the setup screen now picks a place.</summary>
         public static string BoardTheme { get => PlayerPrefs.GetString(Prefix + "theme", "courtyard"); set { PlayerPrefs.SetString(Prefix + "theme", value); PlayerPrefs.Save(); } }
         public static bool SeenRules { get => GetInt("seenrules", 0) != 0; set => SetInt("seenrules", value ? 1 : 0); }
 

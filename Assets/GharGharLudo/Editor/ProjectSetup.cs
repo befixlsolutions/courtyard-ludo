@@ -23,7 +23,8 @@ namespace GharGharLudo.EditorTools
         {
             EditorApplication.delayCall += () =>
             {
-                if (!File.Exists(Marker)) Run();
+                // Version 2 adds the Unlit and BlobShadow templates for baked places (Haveli Garden): run again once.
+                if (!File.Exists(Marker) || !File.ReadAllText(Marker).Contains("version=2")) Run();
             };
         }
 
@@ -34,7 +35,7 @@ namespace GharGharLudo.EditorTools
             CreateTemplateMaterials();
             CreateScene();
             AssetDatabase.SaveAssets();
-            File.WriteAllText(Marker, "version=1\n");
+            File.WriteAllText(Marker, "version=2\n");
             Debug.Log("[Courtyard Ludo] Project setup finished. Open Assets/Scenes/Main.unity and press Play.");
         }
 
@@ -60,6 +61,34 @@ namespace GharGharLudo.EditorTools
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null) AssetDatabase.CreateAsset(new Material(shader), path);
             else if (mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
+
+            // Baked places show their pictures unlit: the light is already in them.
+            var unlit = Shader.Find(urp ? "Universal Render Pipeline/Unlit" : "Unlit/Texture");
+            if (unlit != null) Template("Unlit.mat", unlit, false, urp);
+            // The soft shadow under each figure on a baked place: unlit and see-through.
+            var blob = Shader.Find(urp ? "Universal Render Pipeline/Unlit" : "Unlit/Transparent");
+            if (blob != null) Template("BlobShadow.mat", blob, true, urp);
+        }
+
+        static void Template(string file, Shader shader, bool transparent, bool urp)
+        {
+            string path = MaterialsDir + "/" + file;
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, path); }
+            else if (mat.shader != shader) mat.shader = shader;
+            if (transparent && urp)
+            {
+                // What URP's material inspector sets for Surface Type: Transparent, Blending Mode: Alpha.
+                mat.SetFloat("_Surface", 1f);
+                mat.SetFloat("_Blend", 0f);
+                mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                mat.SetOverrideTag("RenderType", "Transparent");
+            }
+            EditorUtility.SetDirty(mat);
         }
 
         [MenuItem("Courtyard Ludo/Refresh 3D Materials")]
