@@ -95,8 +95,8 @@ them. The light is baked there, so **no light baking is needed in Unity**:
   sailing the front drain, and a rain loop (rain, drips, frogs, far thunder). The rain never falls over the board: it keeps
   outside the plaza square and, in front of the board, to ground level, so pieces, the dice and move highlights read as in
   fine weather. The place file's `rain inner outer alpha` line sets where and how faint; a test keeps it off the board.
-- In Monsoon Village the two houses nearest the camera stand further out and smaller, so in the sideways view they keep to
-  the bottom corners under the player plates.
+- In both places the two buildings nearest the camera stand further out and smaller, so in the sideways view they keep to
+  the bottom corners under the player plates. Haveli Garden is about 73,700 triangles, Monsoon Village about 24,300.
 - To change a place: edit its `*_place.py` (or `scene_kit.py`), run
   `blender -b -P bake_place.py -- monsoon_place OUTDIR 2048 96`, and copy `scene.bytes` and the four PNGs (`board`,
   `buildings`, `garden`, `ground`) into `Resources/CourtyardArt/places/<place>`. A core test checks that every square a
@@ -106,6 +106,26 @@ them. The light is baked there, so **no light baking is needed in Unity**:
   new kind of moving detail.
 
 The toy-style family figures are made separately; `docs/toy-figures/README.md` has the pictures, prompts and Tripo settings.
+
+## Music
+
+Four original loops, composed in code by `ludo-game/tools/music/music.py` (no samples, no existing tunes): a tanpura drone,
+a bansuri or santoor melody in a raga, a soft santoor pattern and a quiet tabla theka.
+
+| Loop | Plays | Raga and feel |
+| --- | --- | --- |
+| `music_home` | home and menus, and 3D tables without their own | Khamaj colour, 88 bpm |
+| `music_board2d` | 2D matches | Durga, 96 bpm, santoor lead |
+| `music_haveli` | Haveli Garden | Bhupali, 76 bpm |
+| `music_monsoon` | Monsoon Village | Megh / Malhar colour, slow six-beat dadra |
+
+- A place brings its own loop with a `music <file>` line in its settings file.
+- Each loop is exactly periodic (tails wrap to the start, the reverb is circular), so the join is seamless; files are Ogg
+  Vorbis, streamed (about 2.1 MB for all four).
+- It plays at 0.12 volume, about 34 dB below full scale, well under the effects and each place's ambience. It dips during
+  the goti cut, a win and the unlock card.
+- Settings has a Music switch separate from Sound effects, saved as `ggl.music` (on when missing, so older saves load as
+  before).
 
 ## 3D table themes
 

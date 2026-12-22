@@ -27,3 +27,4 @@ fountain 10.88 1.2 7.79
 fountain 7.79 1.2 -10.88
 fountain -10.88 1.2 -7.79
 sound ambience_garden
+music music_haveli

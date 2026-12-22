@@ -14,10 +14,21 @@ namespace GharGharLudo.EditorTools
         void OnPreprocessAudio()
         {
             string path = assetPath.Replace('\\', '/');
-            if (!path.Contains("/Resources/CourtyardArt/audio/ambience_")) return;
-            // Long background loops: kept compressed in memory rather than decompressed (a 16 s loop is 1.4 MB raw).
             var ai = assetImporter as AudioImporter;
             if (ai == null) return;
+            if (path.Contains("/Resources/CourtyardArt/audio/music_"))
+            {
+                // Music loops (40 to 50 s, stereo): streamed from the compressed file, so only a small buffer is in memory.
+                var m = ai.defaultSampleSettings;
+                m.loadType = AudioClipLoadType.Streaming;
+                m.compressionFormat = AudioCompressionFormat.Vorbis;
+                m.quality = 0.45f;
+                ai.defaultSampleSettings = m;
+                ai.forceToMono = false;
+                return;
+            }
+            if (!path.Contains("/Resources/CourtyardArt/audio/ambience_")) return;
+            // Long background loops: kept compressed in memory rather than decompressed (a 16 s loop is 1.4 MB raw).
             var s = ai.defaultSampleSettings;
             s.loadType = AudioClipLoadType.CompressedInMemory;
             s.compressionFormat = AudioCompressionFormat.Vorbis;

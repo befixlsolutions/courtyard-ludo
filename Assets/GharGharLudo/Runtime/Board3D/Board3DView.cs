@@ -142,6 +142,7 @@ namespace GharGharLudo
             _piecesRoot.localPosition = new Vector3(0, _floorLift, 0);
             _dice = Dice3D.Create(_world);
             SoundBank.Ambience(_look.Ambience);
+            SoundBank.Music(string.IsNullOrEmpty(_look.Music) ? "music_home" : _look.Music);
         }
 
         /// <summary>

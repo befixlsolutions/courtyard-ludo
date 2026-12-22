@@ -136,6 +136,7 @@ namespace GharGharLudo
         public void ShowHome()
         {
             var s = Upright(NewScreen("Home", null), ShowHome);
+            SoundBank.Music("music_home");
             bool saved = GameSettings.HasSavedMatch;
             if (!Art.Has("ui/logo")) { ShowHomePlain(s, saved); return; }
 
@@ -636,6 +637,7 @@ namespace GharGharLudo
             var s = NewScreen("Match", null);
             _back = ShowPause;
             if (m.Style == BoardStyle.Family3D) Orientation.Landscape(); else Orientation.Free();
+            if (m.Style != BoardStyle.Family3D) SoundBank.Music("music_board2d");   // 3D plays its place's own loop
             var hud = MatchHud.Create(s, st, m.Style);
             hud.PauseTapped += ShowPause;
             IBoardView view = BoardFactory.Create(m.Style, hud.BoardArea);
@@ -728,6 +730,7 @@ namespace GharGharLudo
         void ShowUnlocked(System.Collections.Generic.List<PlaceInfo> opened, int index)
         {
             if (index >= opened.Count) { CloseOverlay(); return; }
+            SoundBank.DuckMusic(3.5f, 0.25f);
             var place = opened[index];
             var o = NewOverlay("Unlocked");
             var card = Card(o, 860, 1000, true);
@@ -770,12 +773,14 @@ namespace GharGharLudo
         {
             bool fromMatch = _driver != null;
             var o = NewOverlay("Settings");
-            var card = Card(o, 900, 1240);
+            var card = Card(o, 900, 1440);
             var col = Ui.Column(card, 12);
             col.Place(0, 0, 1, 1, 50, 170, 50, 40);
             Ui.Label(col, "Settings", 58, Palette.Cream, TextAnchor.MiddleLeft, FontStyle.Bold).Height(100);
-            Header(col, "Sound");
+            Header(col, "Sound effects");
             Ui.Segmented(col, new[] { "On", "Off" }, GameSettings.Sound ? 0 : 1, i => GameSettings.Sound = i == 0).Height(100);
+            Header(col, "Music");
+            Ui.Segmented(col, new[] { "On", "Off" }, GameSettings.Music ? 0 : 1, i => GameSettings.Music = i == 0).Height(100);
             Header(col, "Move automatically when there's only one choice");
             Ui.Segmented(col, new[] { "On", "Off" }, GameSettings.AutoMoveSingle ? 0 : 1, i => GameSettings.AutoMoveSingle = i == 0).Height(100);
             Header(col, "Game speed");

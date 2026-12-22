@@ -54,6 +54,7 @@ namespace GharGharLudo.Tests
                 ("Haveli Garden: the baked scene reads back whole, within the phone budget, every square where the game puts pieces", HaveliScene),
                 ("Monsoon Village: the baked scene reads back whole, within the phone budget, every square where the game puts pieces", MonsoonScene),
                 ("Monsoon Village: its place file names a baked scene, rain kept off the board, and opens at 3 wins", MonsoonPlaceFile),
+                ("Music: the home and 2D loops exist, and every place's sound and music lines name files in the project", MusicFiles),
             };
             if (args.Length > 0) tests = tests.Where(t => t.Item1.Contains(args[0])).ToList();
             return Runner.Run(tests);
@@ -973,6 +974,23 @@ namespace GharGharLudo.Tests
             double alpha = double.Parse(f[3], System.Globalization.CultureInfo.InvariantCulture);
             Assert.True(inner >= 9.5, $"rain starts outside the board (inner {inner})");
             Assert.True(alpha <= 0.3, $"rain stays faint (alpha {alpha})");
+        }
+
+        static void MusicFiles()
+        {
+            Assert.True(System.IO.File.Exists(Art("audio/music_home.ogg")), "home screen loop");
+            Assert.True(System.IO.File.Exists(Art("audio/music_board2d.ogg")), "2D board loop");
+            int music = 0;
+            foreach (var file in System.IO.Directory.GetFiles(Art("places"), "*.txt"))
+                foreach (var line in System.IO.File.ReadAllLines(file))
+                {
+                    var f = line.Trim().Split(' ');
+                    if (f.Length < 2 || (f[0] != "music" && f[0] != "sound")) continue;
+                    if (f[0] == "music") music++;
+                    bool there = System.IO.File.Exists(Art("audio/" + f[1] + ".ogg")) || System.IO.File.Exists(Art("audio/" + f[1] + ".wav"));
+                    Assert.True(there, System.IO.Path.GetFileName(file) + ": " + f[1] + " is in audio/");
+                }
+            Assert.True(music >= 2, $"Haveli Garden and Monsoon Village bring their own music (found {music})");
         }
 
         static void PlaceSceneCheck(string place)

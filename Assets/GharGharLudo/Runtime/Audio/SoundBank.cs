@@ -114,9 +114,72 @@ namespace GharGharLudo
             if (clip != null) sb._ambience.Play();
         }
 
+        // ---------------- music ----------------
+
+        /// <summary>How loud the music plays: its files peak at -3 dB with an average near -16 dB, so 0.12 puts it about
+        /// 34 dB below full scale, well under the dice, the goti cut, the voices and each place's own sounds.</summary>
+        public const float MusicVolume = 0.12f;
+        AudioSource _music;
+        string _musicName, _pendingMusic;
+        float _musicFade = 1f, _duckUntil, _duck = 1f;
+
+        /// <summary>
+        /// Plays a music loop from Resources/CourtyardArt/audio (music_home, music_board2d, or a place's own). Asking for
+        /// the loop already playing changes nothing, so moving between menus doesn't restart it; a new loop fades in after
+        /// the old one fades out. Null fades the music out. Follows the Music setting each frame.
+        /// </summary>
+        public static void Music(string name)
+        {
+            if (Instance == null) return;
+            var sb = Instance;
+            if (name == sb._musicName && sb._pendingMusic == null) return;
+            if (sb._music == null)
+            {
+                sb._music = sb.gameObject.AddComponent<AudioSource>();
+                sb._music.loop = true; sb._music.playOnAwake = false; sb._music.spatialBlend = 0; sb._music.volume = 0;
+                sb._music.priority = 200;    // effects come first if the device runs short of voices
+            }
+            sb._pendingMusic = name ?? "";
+            sb._musicName = name;
+        }
+
+        /// <summary>Lowers the music for a moment (the goti cut, a win, a place unlocking), then brings it back.</summary>
+        public static void DuckMusic(float seconds, float level = 0.3f)
+        {
+            if (Instance == null) return;
+            Instance._duckUntil = Mathf.Max(Instance._duckUntil, Time.unscaledTime + seconds);
+            Instance._duckLevel = level;
+        }
+        float _duckLevel = 0.3f;
+
+        void UpdateMusic()
+        {
+            if (_music == null) return;
+            float dt = Time.unscaledDeltaTime;
+            if (_pendingMusic != null)
+            {
+                // Fade the old loop out, then start the new one from silence.
+                _musicFade = _music.isPlaying ? Mathf.MoveTowards(_musicFade, 0f, dt / 0.6f) : 0f;
+                if (_musicFade <= 0f)
+                {
+                    _music.Stop();
+                    var clip = _pendingMusic.Length == 0 ? null : Load(_pendingMusic);
+                    _music.clip = clip;
+                    if (clip != null) _music.Play();
+                    _pendingMusic = null;
+                }
+            }
+            else _musicFade = Mathf.MoveTowards(_musicFade, 1f, dt / 1.5f);
+            float duckTarget = Time.unscaledTime < _duckUntil ? _duckLevel : 1f;
+            _duck = Mathf.MoveTowards(_duck, duckTarget, dt / (duckTarget < _duck ? 0.15f : 1.2f));
+            _music.volume = MusicVolume * _musicFade * _duck;
+            _music.mute = !GameSettings.Music;
+        }
+
         void LateUpdate()
         {
             if (_ambience != null) _ambience.mute = !GameSettings.Sound;
+            UpdateMusic();
         }
 
         static AudioClip Make(string name, float seconds, System.Func<float, float> f)
@@ -198,6 +261,8 @@ namespace GharGharLudo
 
         public void Play(Sfx s, float volume = 1f, float pitch = 1f)
         {
+            if (s == Sfx.CutWhoosh) DuckMusic(3.0f);          // the goti cut runs about three seconds
+            else if (s == Sfx.Win) DuckMusic(2.5f, 0.2f);
             if (!GameSettings.Sound || volume <= 0.01f || _clips == null) return;
             if (s == Sfx.Step)
             {

@@ -25,3 +25,4 @@ puddle -9.90 -0.73 -5.80 0.40
 # The paper boat sails the front drain from one end to the other and slips under the slab at the steps.
 boat -8.4 -0.725 -10.45 8.4 -0.725 -10.45 -2.1 2.1
 sound ambience_monsoon
+music music_monsoon

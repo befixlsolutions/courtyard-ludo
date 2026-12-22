@@ -14,6 +14,8 @@ namespace GharGharLudo
         static void SetInt(string k, int v) { PlayerPrefs.SetInt(Prefix + k, v); PlayerPrefs.Save(); }
 
         public static bool Sound { get => GetInt("sound", 1) != 0; set => SetInt("sound", value ? 1 : 0); }
+        /// <summary>Background music, separate from the sound effects. On unless turned off; older saves have no entry and get it on.</summary>
+        public static bool Music { get => GetInt("music", 1) != 0; set => SetInt("music", value ? 1 : 0); }
         /// <summary>Move automatically when only one piece (or one square) can use the roll.</summary>
         public static bool AutoMoveSingle { get => GetInt("auto", 1) != 0; set => SetInt("auto", value ? 1 : 0); }
         /// <summary>0 normal, 1 fast: shorter computer pauses and quicker piece steps.</summary>
