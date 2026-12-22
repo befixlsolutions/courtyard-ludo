@@ -52,6 +52,8 @@ namespace GharGharLudo.Tests
                 ("Places: Diwali Rooftop opens for everyone at Diwali, and a win there keeps it", PlacesFestival),
                 ("Places: progress survives a save; old 3D theme picks carry over; a broken save starts fresh", PlacesSaves),
                 ("Haveli Garden: the baked scene reads back whole, within the phone budget, every square where the game puts pieces", HaveliScene),
+                ("Monsoon Village: the baked scene reads back whole, within the phone budget, every square where the game puts pieces", MonsoonScene),
+                ("Monsoon Village: its place file names a baked scene, rain kept off the board, and opens at 3 wins", MonsoonPlaceFile),
             };
             if (args.Length > 0) tests = tests.Where(t => t.Item1.Contains(args[0])).ToList();
             return Runner.Run(tests);
@@ -949,9 +951,33 @@ namespace GharGharLudo.Tests
             Assert.True(!PlaceProgress.FromLegacy(cat, null).Kept.Any(), "no old theme, nothing kept");
         }
 
-        static void HaveliScene()
+        static void HaveliScene() => PlaceSceneCheck("haveli");
+        static void MonsoonScene() => PlaceSceneCheck("monsoon");
+
+        static string Art(string rel) => System.IO.Path.Combine(AppContext.BaseDirectory, "../../../../Assets/GharGharLudo/Resources/CourtyardArt/" + rel);
+
+        static void MonsoonPlaceFile()
         {
-            string path = System.IO.Path.Combine(AppContext.BaseDirectory, "../../../../Assets/GharGharLudo/Resources/CourtyardArt/places/haveli/scene.bytes");
+            var lines = System.IO.File.ReadAllLines(Art("places/monsoon.txt")).Select(l => l.Trim()).ToList();
+            Assert.True(lines.Contains("wins 3"), "opens at 3 wins");
+            Assert.True(lines.Contains("look monsoon") && lines.Contains("scene places/monsoon/scene"), "a baked place, not an old table");
+            Assert.True(System.IO.File.Exists(Art("places/monsoon/scene.bytes")), "its scene is in the project");
+            foreach (var a in new[] { "board", "buildings", "garden", "ground" })
+                Assert.True(System.IO.File.Exists(Art("places/monsoon/" + a + ".png")), a + " picture is in the project");
+            Assert.True(System.IO.File.Exists(Art("audio/ambience_monsoon.wav")), "its rain sound is in the project");
+            // The rain never falls inside the plaza square: the board's octagon reaches 9.25 from the centre.
+            var rain = lines.FirstOrDefault(l => l.StartsWith("rain "));
+            Assert.True(rain != null, "has a rain line");
+            var f = rain.Split(' ');
+            double inner = double.Parse(f[1], System.Globalization.CultureInfo.InvariantCulture);
+            double alpha = double.Parse(f[3], System.Globalization.CultureInfo.InvariantCulture);
+            Assert.True(inner >= 9.5, $"rain starts outside the board (inner {inner})");
+            Assert.True(alpha <= 0.3, $"rain stays faint (alpha {alpha})");
+        }
+
+        static void PlaceSceneCheck(string place)
+        {
+            string path = Art("places/" + place + "/scene.bytes");
             var scene = BakedScene.Read(System.IO.File.ReadAllBytes(path));
             Assert.Equal(string.Join(",", scene.Parts.Select(p => p.Atlas).Distinct().OrderBy(a => a)), "0,1,2,3", "board, havelis, garden and ground");
             Assert.True(scene.Triangles < 90000, $"under 90,000 triangles (got {scene.Triangles})");

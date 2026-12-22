@@ -141,6 +141,26 @@ namespace GharGharLudo
             return _blob;
         }
 
+        /// <summary>A see-through textured material (rain streaks, ripples) from the same template as the blob shadow,
+        /// a new instance each call so each effect keeps its own tint.</summary>
+        public static Material Transparent(Texture2D tex, Color tint)
+        {
+            Material m;
+            var template = Resources.Load<Material>("GharGharLudoMaterials/BlobShadow");
+            if (template != null) m = new Material(template);
+            else
+            {
+                var shader = Shader.Find("Unlit/Transparent");
+                if (shader == null) return null;
+                m = new Material(shader);
+            }
+            m.mainTexture = tex;
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            m.color = tint;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
+            return m;
+        }
+
         static void SetSmoothness(Material m, float s)
         {
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", s);

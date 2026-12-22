@@ -60,7 +60,7 @@ The 3D board is played in a place, picked on the setup screen. Each place has a 
 | --- | --- | --- |
 | Haveli Garden | free | Built: a stone plaza between four domed havelis in the team colours, in a garden |
 | Home Table | free | The old Living Room table |
-| Monsoon Village | 3 wins | The old Monsoon table, until its place is built |
+| Monsoon Village | 3 wins | Built: a mud-floored village courtyard between four clay-tiled houses, paddy and palms, in the rain |
 | Desert Fort | 7 wins | Not built: shows "arrives in an update" once unlocked |
 | Backwater Houseboat | 12 wins | Not built |
 | Himalayan Village | 18 wins | Not built |
@@ -76,22 +76,34 @@ The 3D board is played in a place, picked on the setup screen. Each place has a 
 - **Sideways:** a 3D match turns the screen to landscape (either way round); every other screen turns freely as before. The
   board fills the screen, players sit in the corners by their yards, the dice tray moves beside whoever is rolling.
 
-### Haveli Garden: how it's built and lit
+### Baked places: how they're built and lit
 
-The place is modelled and lit in Blender by `ludo-game/tools/haveli` (`scene_kit.py` builds it, `haveli_bake.py` bakes and
-exports it). The light is baked there, so **no light baking is needed in Unity**:
+Each baked place is modelled and lit in Blender by `ludo-game/tools/haveli`: `scene_kit.py` holds the shared parts (the
+board, the bake), `haveli_place.py` and `monsoon_place.py` build each place, and `bake_place.py` bakes and exports any of
+them. The light is baked there, so **no light baking is needed in Unity**:
 
-- Four groups (board, havelis, garden, ground) are each joined into one mesh with its own 2048 picture. Cycles bakes the
+- Four groups (board, buildings, garden, ground) are each joined into one mesh with its own 2048 picture. Cycles bakes the
   surface colour, the sunlight and the bounced light into the picture; the game shows it with an unlit material.
-- The meshes are in `places/haveli/scene.bytes` (format in `Core/Places/BakedScene.cs`), about 58,000 triangles; four
-  draw calls. Faces nobody can see (undersides, anything covered) are left out before baking.
+- The meshes are in `places/<place>/scene.bytes` (format in `Core/Places/BakedScene.cs`); four draw calls a place.
+  Small repeated detail (lattice screens, planters, shutters) gets more of its picture than flat walls, so it stays sharp
+  close up. Faces nobody can see (undersides, anything covered) are left out before baking.
 - Figures and the die are lit by one directional light matching the baked sun, with no real-time shadows; each figure has a
   soft round shadow under it.
-- Moving touches: butterflies over the flower beds, a jet in each haveli's fountain, marigold petals on the breeze, and a
-  garden sound loop (birds and fountains, synthesised).
-- To change the place: edit `scene_kit.py`, run `blender -b -P haveli_bake.py -- OUTDIR 2048 96`, and copy `scene.bytes`
-  and the four PNGs into `Resources/CourtyardArt/places/haveli`. A core test checks that every square a piece can stand on
-  sits under it at the right height.
+- Haveli Garden's moving touches: butterflies over the flower beds, a jet in each haveli's fountain, marigold petals on the
+  breeze, and a garden sound loop (birds and fountains, synthesised).
+- Monsoon Village's: light rain round the courtyard (one mesh, one draw call), rings spreading on the puddles, a paper boat
+  sailing the front drain, and a rain loop (rain, drips, frogs, far thunder). The rain never falls over the board: it keeps
+  outside the plaza square and, in front of the board, to ground level, so pieces, the dice and move highlights read as in
+  fine weather. The place file's `rain inner outer alpha` line sets where and how faint; a test keeps it off the board.
+- In Monsoon Village the two houses nearest the camera stand further out and smaller, so in the sideways view they keep to
+  the bottom corners under the player plates.
+- To change a place: edit its `*_place.py` (or `scene_kit.py`), run
+  `blender -b -P bake_place.py -- monsoon_place OUTDIR 2048 96`, and copy `scene.bytes` and the four PNGs (`board`,
+  `buildings`, `garden`, `ground`) into `Resources/CourtyardArt/places/<place>`. A core test checks that every square a
+  piece can stand on sits under it at the right height.
+- A new place: a `*_place.py` with `build()`, `light()` and `BOOST`, a settings file in `places/` with its `scene`, `sun`,
+  `camera`, `fit`, `fx` and `sound` lines, a thumbnail and a sound loop. The game code needs no change unless the place has a
+  new kind of moving detail.
 
 The toy-style family figures are made separately; `docs/toy-figures/README.md` has the pictures, prompts and Tripo settings.
 

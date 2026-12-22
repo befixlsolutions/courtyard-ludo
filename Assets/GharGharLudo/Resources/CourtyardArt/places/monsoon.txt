@@ -1,5 +1,27 @@
 name Monsoon Village
 sub A village courtyard in the rain
 wins 3
-look table:monsoon
+look monsoon
 legacy monsoon
+scene places/monsoon/scene
+sun 48 30 0.86 0.9 0.95 0.95
+ambient 0.56 0.6 0.6
+bg 0.4 0.5 0.36
+floor 0.07
+camera 50 9.25 3.55
+fit -12.5 2.6 12.5
+fit 12.5 2.6 12.5
+# Rain falls only outside the plaza square (|x| or |z| over 9.8), out to 17, faint; in front of the board it keeps to the ground.
+rain 9.8 17 0.22
+fx rain 260
+fx ripples
+fx boat
+puddle -6.20 -0.73 -10.10 0.54
+puddle 5.40 -0.73 -9.95 0.46
+puddle -10.10 -0.73 4.60 0.50
+puddle 10.15 -0.73 -3.80 0.48
+puddle 3.20 -0.73 10.15 0.43
+puddle -9.90 -0.73 -5.80 0.40
+# The paper boat sails the front drain from one end to the other and slips under the slab at the steps.
+boat -8.4 -0.725 -10.45 8.4 -0.725 -10.45 -2.1 2.1
+sound ambience_monsoon

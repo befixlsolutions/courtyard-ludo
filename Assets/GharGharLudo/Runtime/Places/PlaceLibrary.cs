@@ -127,6 +127,11 @@ namespace GharGharLudo
         public readonly List<string> Fx = new List<string>();
         public readonly List<Vector3> Fountains = new List<Vector3>();
         public string Ambience;
+        // Rain: streaks only outside the plaza square |x|,|z| < RainInner, out to RainOuter, at this opacity.
+        public float RainInner = 9.8f, RainOuter = 17f, RainAlpha = 0.22f;
+        public readonly List<Vector4> Puddles = new List<Vector4>();       // x, y, z, radius
+        public readonly List<Vector3> BoatPath = new List<Vector3>();      // start and end of the drain
+        public Vector2 BoatGap = new Vector2(1f, -1f);                      // x range where the boat is under a slab
 
         static float F(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
 
@@ -159,6 +164,15 @@ namespace GharGharLudo
                         case "fx": look.Fx.Add(line.Substring(3).Trim()); break;
                         case "fountain": look.Fountains.Add(new Vector3(F(f[1]), F(f[2]), F(f[3]))); break;
                         case "sound": look.Ambience = f[1]; break;
+                        case "rain":
+                            look.RainInner = F(f[1]); look.RainOuter = F(f[2]); look.RainAlpha = F(f[3]);
+                            break;
+                        case "puddle": look.Puddles.Add(new Vector4(F(f[1]), F(f[2]), F(f[3]), F(f[4]))); break;
+                        case "boat":
+                            look.BoatPath.Add(new Vector3(F(f[1]), F(f[2]), F(f[3])));
+                            look.BoatPath.Add(new Vector3(F(f[4]), F(f[5]), F(f[6])));
+                            if (f.Length > 8) look.BoatGap = new Vector2(F(f[7]), F(f[8]));
+                            break;
                     }
                 }
                 catch (Exception e) { Debug.LogWarning("Place " + p.Id + ": skipped a line (" + e.Message + "): " + line); }

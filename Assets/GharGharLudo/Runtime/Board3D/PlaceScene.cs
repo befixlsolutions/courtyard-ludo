@@ -7,14 +7,14 @@ using UnityEngine.Rendering;
 namespace GharGharLudo
 {
     /// <summary>
-    /// Builds a baked place (Haveli Garden) in the 3D board's world: its meshes from scene.bytes and its four baked
+    /// Builds a baked place (Haveli Garden, Monsoon Village) in the 3D board's world: its meshes from scene.bytes and its four baked
     /// pictures, shown with an unlit material so the light baked in Blender shows exactly as baked. No light baking is
-    /// needed in Unity. The file is written by tools/haveli/haveli_bake.py; its layout is described there.
+    /// needed in Unity. The file is written by tools/haveli/bake_place.py; its layout is described there.
     /// </summary>
     public static class PlaceScene
     {
         /// <summary>The atlas pictures, in the order scene.bytes numbers them (the file is read by Core's BakedScene).</summary>
-        public static readonly string[] Atlases = { "board", "haveli", "garden", "ground" };
+        public static readonly string[] Atlases = { "board", "buildings", "garden", "ground" };
 
         /// <summary>Builds the place under <paramref name="parent"/>. Returns false if its files are missing.</summary>
         public static bool Build(Transform parent, PlaceLook look)
@@ -75,6 +75,13 @@ namespace GharGharLudo
                     case "butterflies": Butterflies.Create(root, n); break;
                     case "petals": Petals.Create(root, n); break;
                     case "fountains": foreach (var at in look.Fountains) FountainSpray.Create(root, at); break;
+                    case "rain":
+                        MonsoonRain.Create(root, n, look.RainInner, look.RainOuter, look.RainAlpha); break;
+                    case "ripples": PuddleRipples.Create(root, look.Puddles); break;
+                    case "boat":
+                        if (look.BoatPath.Count >= 2)
+                            PaperBoat.Create(root, look.BoatPath[0], look.BoatPath[1], look.BoatGap.x, look.BoatGap.y);
+                        break;
                 }
             }
         }
