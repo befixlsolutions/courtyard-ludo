@@ -6,9 +6,11 @@ using System.Text;
 namespace GharGharLudo.Core
 {
     /// <summary>
-    /// A baked place's meshes, read from scene.bytes (written by tools/haveli/haveli_bake.py). Positions are in the 3D
+    /// A baked place's meshes, read from scene.bytes (written by tools/haveli/bake_place.py). Positions are in the 3D
     /// board's own space: one unit per square, y up, the board centred on 0. The 3D view turns each part into a Unity mesh.
-    /// Layout (little-endian): "CLS1", int32 part count; per part: int32 name length, UTF-8 name, byte atlas,
+    /// Triangles are wound for Unity: a face's front is the side its Cross(b - a, c - a) points to. Older "CLS1" files had
+    /// every face inside out and are refused, so a file can never be flipped twice.
+    /// Layout (little-endian): "CLS2", int32 part count; per part: int32 name length, UTF-8 name, byte atlas,
     /// int32 vertex count, int32 index count, float32[3] min, float32[3] max, uint16[3] per vertex position
     /// (quantised between min and max), uint16[2] per vertex uv (0..65535 is 0..1), uint16 per index.
     /// </summary>
@@ -35,7 +37,9 @@ namespace GharGharLudo.Core
             var scene = new BakedScene();
             using (var r = new BinaryReader(new MemoryStream(data)))
             {
-                if (data.Length < 8 || Encoding.ASCII.GetString(r.ReadBytes(4)) != "CLS1") throw new InvalidDataException("not a Courtyard Ludo scene");
+                string magic = data.Length < 8 ? "" : Encoding.ASCII.GetString(r.ReadBytes(4));
+                if (magic == "CLS1") throw new InvalidDataException("old scene with inside-out faces: re-export it with bake_place.py");
+                if (magic != "CLS2") throw new InvalidDataException("not a Courtyard Ludo scene");
                 int count = r.ReadInt32();
                 if (count < 0 || count > 1000) throw new InvalidDataException("bad part count");
                 for (int m = 0; m < count; m++)

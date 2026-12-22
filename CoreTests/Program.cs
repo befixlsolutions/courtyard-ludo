@@ -993,6 +993,21 @@ namespace GharGharLudo.Tests
             Assert.True(music >= 2, $"Haveli Garden and Monsoon Village bring their own music (found {music})");
         }
 
+        static double[] Sub(double[] a, double[] b) => new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] };
+        static double Dot(double[] a, double[] b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        static double[] Cross(double[] a, double[] b) => new[] { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+
+        static bool RayHits(double[] o, double[] d, double[] a, double[] b, double[] c)
+        {
+            var e1 = Sub(b, a); var e2 = Sub(c, a); var p = Cross(d, e2); double det = Dot(e1, p);
+            if (Math.Abs(det) < 1e-12) return false;
+            double inv = 1 / det; var s = Sub(o, a); double u = Dot(s, p) * inv;
+            if (u < 0 || u > 1) return false;
+            var q = Cross(s, e1); double v = Dot(d, q) * inv;
+            if (v < 0 || u + v > 1) return false;
+            return Dot(e2, q) * inv > 1e-4;
+        }
+
         static void PlaceSceneCheck(string place)
         {
             string path = Art("places/" + place + "/scene.bytes");
@@ -1004,6 +1019,33 @@ namespace GharGharLudo.Tests
                 Assert.True(p.Uvs.All(u => u >= 0 && u <= 1), p.Name + ": uvs inside the picture");
                 Assert.True(p.Positions.All(v => Math.Abs(v) < 60), p.Name + ": inside the garden");
             }
+            // Faces must point the way Unity draws them (front = Cross(b - a, c - a)), or the phone hides them: every
+            // flat surface faces up (faces under things were removed before baking), and walls face out, which shows as
+            // a fair share of them looking out at open sky. Turned inside out, almost none would.
+            double up = 0, down = 0;
+            var tris = new List<(double[] a, double[] b, double[] c, double[] n)>();
+            foreach (var p in scene.Parts)
+                for (int t = 0; t < p.Indices.Length; t += 3)
+                {
+                    double[] V(int i) => new double[] { p.Positions[i * 3], p.Positions[i * 3 + 1], p.Positions[i * 3 + 2] };
+                    var a = V(p.Indices[t]); var b = V(p.Indices[t + 1]); var c = V(p.Indices[t + 2]);
+                    var n = Cross(Sub(b, a), Sub(c, a)); double len = Math.Sqrt(Dot(n, n));
+                    if (len < 1e-9) continue;
+                    double ny = n[1] / len, area = len / 2;
+                    if (ny > 0.9) up += area; else if (ny < -0.9) down += area;
+                    tris.Add((a, b, c, new[] { n[0] / len, n[1] / len, n[2] / len }));
+                }
+            Assert.True(up > 100 && down < up * 0.01, $"{place}: flat surfaces face up (up {up:F0}, down {down:F0})");
+            var walls = tris.Where(t => Math.Abs(t.n[1]) < 0.3 && Math.Sqrt(Dot(Sub(t.b, t.a), Sub(t.b, t.a))) > 0.05).ToList();
+            int sampled = 0, sky = 0;
+            for (int k = 0; k < walls.Count && sampled < 200; k += Math.Max(1, walls.Count / 200), sampled++)
+            {
+                var w = walls[k];
+                var o = new double[3]; for (int i = 0; i < 3; i++) o[i] = (w.a[i] + w.b[i] + w.c[i]) / 3 + w.n[i] * 0.01;
+                if (!tris.Any(t => RayHits(o, w.n, t.a, t.b, t.c))) sky++;
+            }
+            Assert.True(sky * 10 >= sampled, $"{place}: walls face out ({sky} of {sampled} sampled walls look out at open sky)");
+
             // The board's squares must sit exactly where the 3D view stands pieces (one unit per square, centred), at the
             // place's floor height: a flat top within half a square of every position a piece can take.
             var board = scene.Parts.Where(p => p.Atlas == 0).ToList();
