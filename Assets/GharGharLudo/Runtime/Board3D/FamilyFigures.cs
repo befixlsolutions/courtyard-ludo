@@ -8,23 +8,20 @@ namespace GharGharLudo
     /// <summary>
     /// Toy-like stand-in figures built from simple shapes, so the 3D board is playable before the real character
     /// models exist. Each keeps the silhouette the blueprint asks for: Dadaji's lathi, Papa's blazer and tie,
-    /// Mummy's saree, the Little One on hands and knees. The player's colour is on the plinth, not the clothes.
+    /// Mummy's saree, the Little One on hands and knees. Each family is dressed in its player's colour (a main, a light
+    /// and a dark shade), so teams read at a glance from any angle; the plinth carries the colour too. A real model from
+    /// the character library keeps its own clothes.
     /// </summary>
     public static class FamilyFigures
     {
         static readonly Color Skin = new Color(0.80f, 0.58f, 0.43f);
         static readonly Color SkinDark = new Color(0.70f, 0.48f, 0.35f);
         static readonly Color Ivory = new Color(0.96f, 0.92f, 0.80f);
-        static readonly Color Teal = new Color(0.10f, 0.44f, 0.43f);
         static readonly Color Silver = new Color(0.90f, 0.90f, 0.88f);
-        static readonly Color NavySuit = new Color(0.13f, 0.18f, 0.32f);
         static readonly Color Shirt = new Color(0.95f, 0.96f, 0.98f);
         static readonly Color TieRed = new Color(0.72f, 0.16f, 0.20f);
         static readonly Color HairDark = new Color(0.12f, 0.08f, 0.06f);
-        static readonly Color Saree = new Color(0.80f, 0.17f, 0.42f);
         static readonly Color SareeBorder = new Color(0.93f, 0.70f, 0.25f);
-        static readonly Color Overalls = new Color(0.36f, 0.62f, 0.86f);
-        static readonly Color Tee = new Color(0.99f, 0.85f, 0.35f);
         static readonly Color Wood = new Color(0.45f, 0.27f, 0.14f);
         static readonly Color Glass = new Color(0.20f, 0.17f, 0.12f);
 
@@ -75,6 +72,14 @@ namespace GharGharLudo
         }
 
         static Mesh _kurta, _vest, _pajama, _blazer, _trousers, _saree, _blouse;
+
+        /// <summary>The team's clothing shades: main, light and dark.</summary>
+        static void TeamCloth(PlayerColor owner, out Color main, out Color light, out Color dark)
+        {
+            main = Palette.Player(owner);
+            light = Color.Lerp(main, Color.white, 0.35f);
+            dark = Color.Lerp(Palette.PlayerDark(owner), main, 0.35f);
+        }
 
         public static string IdFor(CharacterKind k)
         {
@@ -147,10 +152,10 @@ namespace GharGharLudo
             if (TryAttachModel(fig, body, kind)) return fig;
             switch (kind)
             {
-                case CharacterKind.Dadaji: BuildDadaji(fig, body); break;
-                case CharacterKind.Papa: BuildPapa(fig, body); break;
-                case CharacterKind.Mummy: BuildMummy(fig, body); break;
-                default: BuildLittleOne(fig, body); break;
+                case CharacterKind.Dadaji: BuildDadaji(fig, body, owner); break;
+                case CharacterKind.Papa: BuildPapa(fig, body, owner); break;
+                case CharacterKind.Mummy: BuildMummy(fig, body, owner); break;
+                default: BuildLittleOne(fig, body, owner); break;
             }
             return fig;
         }
@@ -166,19 +171,20 @@ namespace GharGharLudo
             Part(head.transform, PrimitiveType.Sphere, new Vector3(0, -0.06f, 0.5f), new Vector3(0.12f, 0.12f, 0.1f), SkinDark);
         }
 
-        static void BuildDadaji(FamilyFigure fig, Transform body)
+        static void BuildDadaji(FamilyFigure fig, Transform body, PlayerColor owner)
         {
+            TeamCloth(owner, out var main, out _, out var dark);
             if (_pajama == null) { _pajama = MeshFactory.Frustum(0.17f, 0.15f, 0.26f); _kurta = MeshFactory.Frustum(0.25f, 0.2f, 0.42f); _vest = MeshFactory.Frustum(0.265f, 0.215f, 0.26f); }
             MeshPart(body, _pajama, Vector3.zero, Ivory, "Pajama");
-            MeshPart(body, _kurta, new Vector3(0, 0.22f, 0), Ivory, "Kurta");
-            MeshPart(body, _vest, new Vector3(0, 0.38f, 0), Teal, "Vest");
+            MeshPart(body, _kurta, new Vector3(0, 0.22f, 0), main, "Kurta");
+            MeshPart(body, _vest, new Vector3(0, 0.38f, 0), dark, "Vest");
             Head(fig, body, 0.78f, 0.3f, Silver);
             // Glasses and moustache.
             Part(fig.Head, PrimitiveType.Cylinder, new Vector3(-0.17f, 0.06f, 0.47f), new Vector3(0.24f, 0.01f, 0.24f), new Color(0.8f, 0.62f, 0.25f), new Vector3(90, 0, 0));
             Part(fig.Head, PrimitiveType.Cylinder, new Vector3(0.17f, 0.06f, 0.47f), new Vector3(0.24f, 0.01f, 0.24f), new Color(0.8f, 0.62f, 0.25f), new Vector3(90, 0, 0));
             Part(fig.Head, PrimitiveType.Capsule, new Vector3(0, -0.2f, 0.44f), new Vector3(0.18f, 0.22f, 0.12f), Silver, new Vector3(0, 0, 90));
             // Arm and hand on the lathi.
-            Part(body, PrimitiveType.Capsule, new Vector3(0.24f, 0.5f, 0.06f), new Vector3(0.1f, 0.14f, 0.1f), Ivory, new Vector3(-20, 0, 25));
+            Part(body, PrimitiveType.Capsule, new Vector3(0.24f, 0.5f, 0.06f), new Vector3(0.1f, 0.14f, 0.1f), main, new Vector3(-20, 0, 25));
             Part(body, PrimitiveType.Sphere, new Vector3(0.3f, 0.4f, 0.12f), new Vector3(0.08f, 0.08f, 0.08f), Skin);
             // The lathi is its own pivot so it can swing with each step.
             var lathi = new GameObject("Lathi").transform;
@@ -189,24 +195,26 @@ namespace GharGharLudo
             fig.Lathi = lathi;
         }
 
-        static void BuildPapa(FamilyFigure fig, Transform body)
+        static void BuildPapa(FamilyFigure fig, Transform body, PlayerColor owner)
         {
+            TeamCloth(owner, out var main, out _, out var dark);
             if (_trousers == null) { _trousers = MeshFactory.Frustum(0.17f, 0.17f, 0.3f); _blazer = MeshFactory.Frustum(0.25f, 0.23f, 0.4f); }
-            MeshPart(body, _trousers, Vector3.zero, NavySuit, "Trousers");
-            MeshPart(body, _blazer, new Vector3(0, 0.28f, 0), NavySuit, "Blazer");
+            MeshPart(body, _trousers, Vector3.zero, dark, "Trousers");
+            MeshPart(body, _blazer, new Vector3(0, 0.28f, 0), main, "Blazer");
             Part(body, PrimitiveType.Cube, new Vector3(0, 0.52f, 0.215f), new Vector3(0.12f, 0.28f, 0.02f), Shirt, new Vector3(-6, 0, 0));
-            Part(body, PrimitiveType.Cube, new Vector3(0, 0.5f, 0.228f), new Vector3(0.045f, 0.22f, 0.02f), TieRed, new Vector3(-6, 0, 0));
-            Part(body, PrimitiveType.Capsule, new Vector3(-0.27f, 0.5f, 0), new Vector3(0.1f, 0.17f, 0.1f), NavySuit, new Vector3(0, 0, -8));
-            Part(body, PrimitiveType.Capsule, new Vector3(0.27f, 0.5f, 0), new Vector3(0.1f, 0.17f, 0.1f), NavySuit, new Vector3(0, 0, 8));
+            Part(body, PrimitiveType.Cube, new Vector3(0, 0.5f, 0.228f), new Vector3(0.045f, 0.22f, 0.02f), SareeBorder, new Vector3(-6, 0, 0));
+            Part(body, PrimitiveType.Capsule, new Vector3(-0.27f, 0.5f, 0), new Vector3(0.1f, 0.17f, 0.1f), main, new Vector3(0, 0, -8));
+            Part(body, PrimitiveType.Capsule, new Vector3(0.27f, 0.5f, 0), new Vector3(0.1f, 0.17f, 0.1f), main, new Vector3(0, 0, 8));
             Head(fig, body, 0.84f, 0.3f, HairDark);
         }
 
-        static void BuildMummy(FamilyFigure fig, Transform body)
+        static void BuildMummy(FamilyFigure fig, Transform body, PlayerColor owner)
         {
+            TeamCloth(owner, out var main, out _, out var dark);
             if (_saree == null) { _saree = MeshFactory.Frustum(0.31f, 0.19f, 0.46f); _blouse = MeshFactory.Frustum(0.2f, 0.18f, 0.24f); }
-            MeshPart(body, _saree, Vector3.zero, Saree, "Saree");
+            MeshPart(body, _saree, Vector3.zero, main, "Saree");
             MeshPart(body, MeshFactory.Frustum(0.315f, 0.3f, 0.05f), Vector3.zero, SareeBorder, "SareeBorder");
-            MeshPart(body, _blouse, new Vector3(0, 0.44f, 0), Saree, "Blouse");
+            MeshPart(body, _blouse, new Vector3(0, 0.44f, 0), dark, "Blouse");
             // Pallu over the shoulder.
             Part(body, PrimitiveType.Cube, new Vector3(0.04f, 0.56f, 0.02f), new Vector3(0.09f, 0.42f, 0.44f), SareeBorder, new Vector3(0, 0, -35));
             Head(fig, body, 0.82f, 0.29f, HairDark);
@@ -219,11 +227,12 @@ namespace GharGharLudo
             Part(body, PrimitiveType.Cylinder, new Vector3(0.25f, 0.34f, 0.04f), new Vector3(0.1f, 0.012f, 0.1f), SareeBorder);
         }
 
-        static void BuildLittleOne(FamilyFigure fig, Transform body)
+        static void BuildLittleOne(FamilyFigure fig, Transform body, PlayerColor owner)
         {
+            TeamCloth(owner, out var main, out var light, out _);
             // On hands and knees: body horizontal, big round head in front, limbs down to the board.
-            var torso = Part(body, PrimitiveType.Capsule, new Vector3(0, 0.2f, -0.02f), new Vector3(0.24f, 0.2f, 0.22f), Overalls, new Vector3(90, 0, 0));
-            Part(torso.transform, PrimitiveType.Sphere, new Vector3(0, 0.55f, 0), new Vector3(0.95f, 0.5f, 0.95f), Tee);
+            var torso = Part(body, PrimitiveType.Capsule, new Vector3(0, 0.2f, -0.02f), new Vector3(0.24f, 0.2f, 0.22f), main, new Vector3(90, 0, 0));
+            Part(torso.transform, PrimitiveType.Sphere, new Vector3(0, 0.55f, 0), new Vector3(0.95f, 0.5f, 0.95f), light);
             var head = Part(body, PrimitiveType.Sphere, new Vector3(0, 0.3f, 0.24f), new Vector3(0.27f, 0.27f, 0.27f), Skin);
             fig.Head = head.transform;
             Part(head.transform, PrimitiveType.Sphere, new Vector3(0, 0.42f, -0.05f), new Vector3(0.35f, 0.3f, 0.35f), HairDark);
@@ -234,8 +243,8 @@ namespace GharGharLudo
             fig.Limbs = new Transform[4];
             fig.Limbs[0] = Part(body, PrimitiveType.Capsule, new Vector3(-0.1f, 0.08f, 0.13f), new Vector3(0.065f, 0.08f, 0.065f), Skin).transform;   // left hand
             fig.Limbs[1] = Part(body, PrimitiveType.Capsule, new Vector3(0.1f, 0.08f, 0.13f), new Vector3(0.065f, 0.08f, 0.065f), Skin).transform;    // right hand
-            fig.Limbs[2] = Part(body, PrimitiveType.Capsule, new Vector3(-0.1f, 0.06f, -0.15f), new Vector3(0.08f, 0.08f, 0.08f), Overalls, new Vector3(70, 0, 0)).transform; // left knee
-            fig.Limbs[3] = Part(body, PrimitiveType.Capsule, new Vector3(0.1f, 0.06f, -0.15f), new Vector3(0.08f, 0.08f, 0.08f), Overalls, new Vector3(70, 0, 0)).transform;  // right knee
+            fig.Limbs[2] = Part(body, PrimitiveType.Capsule, new Vector3(-0.1f, 0.06f, -0.15f), new Vector3(0.08f, 0.08f, 0.08f), main, new Vector3(70, 0, 0)).transform; // left knee
+            fig.Limbs[3] = Part(body, PrimitiveType.Capsule, new Vector3(0.1f, 0.06f, -0.15f), new Vector3(0.08f, 0.08f, 0.08f), main, new Vector3(70, 0, 0)).transform;  // right knee
         }
     }
 

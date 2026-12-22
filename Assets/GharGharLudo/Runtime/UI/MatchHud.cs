@@ -381,7 +381,12 @@ namespace GharGharLudo
         /// </summary>
         void LayoutImmersive(float W, float H, int current)
         {
-            Put(BoardArea, 0, 0, W, H);
+            // The board reaches the screen's edges, under any notch or rounded corner; only the buttons and plates keep
+            // inside the safe area. The HUD's own rect is the safe area, so the board is pushed out by its insets.
+            var sa = Screen.safeArea;
+            float k = sa.width > 0 ? W / sa.width : 1f;
+            float inL = sa.xMin * k, inR = (Screen.width - sa.xMax) * k, inB = sa.yMin * k, inT = (Screen.height - sa.yMax) * k;
+            Put(BoardArea, -inL, -inB, W + inL + inR, H + inB + inT);
             const float m = 18;
             Put(_top, m, H - 112 - m, 560, 112);
             Put(_ribbon, W / 2 - 280, H - 92 - 6, 560, 98);
